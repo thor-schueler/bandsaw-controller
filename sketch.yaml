@@ -3,7 +3,7 @@ profiles:
     notes: Firmware for Bandsaw Controller
     fqbn: esp32:esp32:esp32
     libraries:
-      - "PCF8575 (2.0.1)"
+      - "PCF8575 library (2.0.1)"
       - "ArduinoJson (6.21.0)"
       - "LovyanGFX (1.2.21)"
       - "TMCStepper (0.7.3)"
