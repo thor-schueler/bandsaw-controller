@@ -101,8 +101,8 @@ class Controller
          * @param gpio - GPIO for the start/stop toggle.
          * @param command - Command name passed in from the input watcher
          * 
-         * @remarks - the actual EMS shutdown is performed via physical switch. The handler is responsible
-         * for auxiliary shutdowns such as air and lubricant and feed
+         * @remarks - the actual EMS shutdown is performed via physical switch. The emergency watcher in Inputs has already
+         * switched off everything else. This handler updates the display, and allows the saw to be used again after the release.
          */
         void EMS_change(uint8_t gpio, const char* command);
 
@@ -154,10 +154,16 @@ class Controller
         */
         void toggle_off(uint8_t gpio, const char* command);
 
+        /**
+         * @brief Shows the emergency screen and pauses everything that draws on the main screen or reacts to the buttons.
+         */
+        void show_emergency();
+
         Display* _display = nullptr;
         Inputs* _inputs = nullptr;
         Motion* _motion = nullptr;
         String _touch_command;
+        bool _is_emergency_shown = false;
 
 };
 

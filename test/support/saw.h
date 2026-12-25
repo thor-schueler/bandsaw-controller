@@ -39,10 +39,7 @@ public:
     static constexpr double TRAVEL = 20000; // where the feed limit is
 
     Saw() : Saw(Settings()) {}
-    /**
-     * @param check_emergency_stop - false if the test itself checks how fast the emergency stop is
-     */
-    explicit Saw(const Settings& settings, bool check_emergency_stop = true);
+    explicit Saw(const Settings& settings);
     ~Saw();
     Saw(const Saw&) = delete;
     Saw& operator=(const Saw&) = delete;
@@ -63,7 +60,7 @@ public:
     void set_light(Light light);
     void turn_wheel(int clicks, int ms_per_click = 100);    // positive is towards the blade
     void tap(int x, int y, int ms = 100);
-    void tap(Button button);
+    void tap(Button button, int ms = 100);
     void tap_alerts() { tap(440, 168); }
     void tap_settings() { tap(30, 275); }
     void tap_line(int line, int ms = 40) { tap(410, 108 + line * 35, ms); } // the menu on the right of the settings and alerts screens
@@ -103,7 +100,6 @@ private:
     void violation(const std::string& text);
 
     double _position;
-    bool _check_emergency_stop;
     bool _emergency_stop = false;
     uint64_t _emergency_ms = 0;
     int _past_limit_ms = 0;

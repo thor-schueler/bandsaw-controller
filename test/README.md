@@ -48,7 +48,7 @@ TEST_CASE("the blade does not start during an emergency stop")
 Every test that uses `Saw` also fails if one of these happens:
 
 - The carriage keeps running into an end stop.
-- The blade, feed motor, air or coolant are on 200 ms after the emergency stop was pressed. One test about its exact timing switches this off.
+- The blade, feed motor, air or coolant are on 200 ms after the emergency stop was pressed.
 - The blade is on 200 ms after the carriage has reached the feed limit.
 
 Use only one `Saw` per test. The firmware can only start once per process, so `ctest` runs every test in its own.

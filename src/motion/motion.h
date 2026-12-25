@@ -219,12 +219,30 @@ class Motion
          * @brief Manages the EMS shutdown and startup
          * 
          * @param gpio_state - the state of the EMS gpio pin
+         * @param ems_count - only for the release: get_ems_count() from before gpio_state was read. If the emergency stop
+         * was pressed again since then, the release is ignored.
          * @return ems_state_t - The actual EMS state
          * 
          * @remarks - the actual EMS shutdown is performed via physical switch. The handler is responsible
          * for auxiliary shutdowns such as air and lubricant and feed
          */
-        ems_state_t manage_ems_state(uint8_t gpio_state);
+        ems_state_t manage_ems_state(uint8_t gpio_state, uint32_t ems_count = 0);
+
+        /**
+         * @brief Gets the current EMS state
+         */
+        ems_state_t get_ems_state() { return this->_ems_state; }
+
+        /**
+         * @brief Counts the emergency shutdowns. Something that takes a while can compare it with the value from its start
+         * to find out if there was a shutdown in the meantime, even if that has already been cleared again.
+         */
+        uint32_t get_ems_count() { return this->_ems_count.load(); }
+
+        /**
+         * @brief Reports if the task for homing or cutting still exists.
+         */
+        bool has_feed_task() { return this->_homing_task != NULL || this->_cutting_task != NULL; }
 
         /**
          * @brief Starts the homing sequence
@@ -417,6 +435,7 @@ class Motion
         bool _should_use_task_for_manual_speed = true;
         volatile bool _home_limit = false;
         volatile bool _feed_limit = false;
+        std::atomic<uint32_t> _ems_count{0};
         std::atomic<bool> _homing_runner_stop_requested{false};
         std::atomic<bool> _blade_monitor_stop_requested{false};
         std::atomic<bool> _blade_safety_monitor_stop_requested{false};
