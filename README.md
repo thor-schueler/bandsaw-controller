@@ -373,8 +373,8 @@ keeps the last 23 alerts and is lost at power-off. **Clear Alerts** asks first:
 
 ![Confirmation](docs/images/dialog.png)
 
-> Touch only **Proceed** or **Cancel** here. Touching anywhere else can freeze the panel. See
-> [known issues](#known-issues).
+> Tap **Clear Alerts** only briefly, then touch only **Proceed** or **Cancel**. Touching anywhere else
+> can freeze the panel. See [known issues](#known-issues).
 
 ### Emergency stop
 
@@ -446,11 +446,25 @@ driver is using, during a feed and once in each homing run.
 | `src/logging` | Serial log |
 | `assets` | Source images for the screens |
 | `docs/images` | Screenshots for this README |
+| `test` | Tests that run on a PC, see [Tests](#tests) |
 
 To add a setting, add it to the field list in `src/config/config.h` with its default, minimum, maximum
 and step, and shrink the `reserved` array of that structure by the same number of bytes. A check box
 uses 0, 1 and 1 for the last three. The settings screen builds its controls from that list. The
 build fails if the structure changes size, because the stored settings would no longer load.
+
+### Tests
+
+The firmware can be tested on a PC, without an ESP32 or a saw. You need CMake, Ninja, Python 3 and GCC:
+
+```
+cd test
+cmake --workflow --preset test
+```
+
+GitHub runs the tests on Linux and Windows for every pull request. [`test/README.md`](test/README.md)
+explains how to install the tools and how the tests work. It also has the checklist for what can only
+be tested on the saw.
 
 ### Versions and releases
 
@@ -483,11 +497,15 @@ To build a release, check out its tag first, such as `git checkout v0.4.0`.
 
 ## Known issues
 
-These come from reviewing the code in December 2026, partly with a simulation. They have not been
-confirmed on the machine.
+These come from reviewing the code in December 2026 and from the [tests](#tests), which run it in a
+simulation. They have not been confirmed on the machine.
 
 **Affects automatic stops**
 
+- **An emergency stop right after Start or Feed is handled late.** The firmware first finishes starting.
+  It can still switch on the blade relay, and with Feed also the feed motor, before it switches both
+  off again. That takes up to about 0.8 seconds. This is one more reason why the emergency stop must cut the
+  power in hardware.
 - **Turning air or coolant from Auto to Off during a cut can leave it on.**
 - **Leftover handwheel movement can take over a feed or homing.** Clicks made against a closed limit
   are kept. The carriage can then reverse or stop while the blade keeps running.
@@ -495,7 +513,8 @@ confirmed on the machine.
   both for 250 ms and does not check them again. The carriage can then drive into its end stop.
 - **A stall does not stop the feed.** It only changes the label on the screen.
 - **Touching outside the buttons of a confirmation can freeze the panel.** After that, the firmware
-  may no longer see the emergency stop input.
+  may no longer see the emergency stop input. Keeping the finger on the button that opened the
+  confirmation counts as well, so tap it only briefly.
 - **A task that does not stop in time is treated as stopped.** The minimum timeout of 1500 ms makes
   this less likely but does not rule it out.
 - **Stopping a cut stops the blade before the feed.** The feed runs on for at least 250 ms.
@@ -504,6 +523,16 @@ confirmed on the machine.
 
 - Homing always ends with "Homing completed successfully", even when it was stopped early.
 - A finished cut is sometimes reported as "already at feed limit".
+- After a very short press of the emergency stop during a cut, the saw can refuse to start. Press and
+  release it once more.
+- Messages about a finished cut or homing, or a confirmation, can cover part of the emergency screen.
+- A message can disappear early if another one was shown within the last few seconds.
+- In rare cases, turning the handwheel restarts the controller. It happens when the click comes exactly
+  54.614 seconds after the last one.
+- With 6, 12 or 18 alerts, the page count is one too high.
+- **Defaults** does not update the numbers and check boxes of an open section.
+- Moving a switch while the settings are open draws its button over them.
+- The speed changes with the handwheel after a cut has finished, although nothing moves.
 - The driver mode during a cut is not confirmed. The code asks the TMC2209 for SpreadCycle, while its
   [datasheet](https://www.analog.com/media/en/knowledge-bundles/tmc2209_datasheet_rev1.09.md) says the
   load reading is intended for StealthChop. The saw does give load readings. With **Log Feed

@@ -1,0 +1,143 @@
+// Copyright (c) Thor Schueler. All rights reserved.
+// SPDX-License-Identifier: MIT
+
+#include <LovyanGFX.hpp>
+#include <TMCStepper.h>
+#include "support/saw.h"
+
+static bool start_homing(Saw& saw)
+{
+    saw.press(Button::Home);
+    return saw.run_until([&] { return saw.is_moving(); }, 3000);
+}
+
+TEST_SUITE("homing")
+{
+    TEST_CASE("homing moves to the home switch and stops there")
+    {
+        Saw saw;
+        REQUIRE(start_homing(saw));
+        CHECK(saw.shows(Button::Home, Tab::On));
+        CHECK(saw.run_until([&] { return !saw.is_motor_on(); }));
+        CHECK(saw.position() <= 0);
+        CHECK(saw.position() > -10);
+        saw.run_ms(2000);
+        CHECK(saw.shows(Button::Home, Tab::Off));
+        CHECK(saw.shows("Homing completed successfully."));
+        CHECK_FALSE(saw.is_motor_on());
+        CHECK_FALSE(saw.is_blade_on());
+        CHECK(saw.has_logged("Homing successful"));
+    }
+
+    TEST_CASE("homing starts slowly and then runs at 3200 steps per second")
+    {
+        Saw saw;
+        REQUIRE(start_homing(saw));
+        CHECK(sim.step_hz <= 200);
+        uint32_t previous = sim.step_hz;
+        for(int i = 0; i < 40; i++)
+        {
+            saw.run_ms(50);
+            CHECK(sim.step_hz >= previous);
+            CHECK(sim.step_hz <= previous + 100);       // or the motor would lose steps
+            previous = sim.step_hz;
+        }
+        CHECK(sim.step_hz == 3200);
+        saw.run_ms(100);
+        CHECK(saw.shown_speed() == doctest::Approx(9.45));
+    }
+
+    TEST_CASE("homing on the home switch does not move")
+    {
+        Saw saw({ .position = 0 });
+        saw.press(Button::Home);
+        saw.run_ms(3000);
+        CHECK(saw.position() == 0);
+        CHECK_FALSE(saw.is_motor_on());
+        CHECK(saw.has_logged("Carriage already home"));
+        CHECK(saw.shows(Button::Home, Tab::Off));
+    }
+
+    TEST_CASE("pressing home again stops the carriage")
+    {
+        Saw saw;
+        REQUIRE(start_homing(saw));
+        saw.run_ms(1000);
+        saw.press(Button::Home);
+        saw.run_ms(500);
+        CHECK_FALSE(saw.is_motor_on());
+        const double position = saw.position();
+        CHECK(position > 0);
+        saw.run_ms(3000);
+        CHECK(saw.position() == position);
+        CHECK(saw.shows(Button::Home, Tab::Off));
+
+        REQUIRE(start_homing(saw));             // still works afterwards
+        CHECK(saw.run_until([&] { return !saw.is_motor_on(); }));
+        CHECK(saw.position() <= 0);
+    }
+
+    // Known issue: the message is always the same.
+    TEST_CASE("homing that was stopped early is not reported as successful" * doctest::should_fail())
+    {
+        Saw saw;
+        REQUIRE(start_homing(saw));
+        saw.run_ms(500);
+        saw.press(Button::Home);
+        saw.run_ms(1500);
+        REQUIRE(saw.position() > 0);
+        CHECK_FALSE(saw.shows("Homing completed successfully."));
+    }
+
+    TEST_CASE("homing does not start while the blade runs")
+    {
+        Saw saw;
+        saw.press(Button::Start);
+        saw.run_ms(800);
+        saw.press(Button::Home);
+        saw.run_ms(1500);
+        CHECK(saw.position() == 10000);
+        CHECK_FALSE(saw.is_motor_on());
+        CHECK(saw.is_blade_on());
+        CHECK(saw.shows("Cannot start homing operation while blade is running"));
+        CHECK(saw.shows(Button::Home, Tab::Off));
+    }
+
+    TEST_CASE("the handwheel changes the homing speed within limits")
+    {
+        Saw saw({ .position = 19000 });
+        REQUIRE(start_homing(saw));
+        saw.run_ms(1700);
+        REQUIRE(sim.step_hz == 3200);
+        saw.turn_wheel(1, 20);
+        CHECK(sim.step_hz == 3220);
+        saw.turn_wheel(-2, 20);
+        CHECK(sim.step_hz == 3180);
+        saw.turn_wheel(-200, 1);
+        CHECK(sim.step_hz == 100);
+        saw.turn_wheel(350, 1);
+        CHECK(sim.step_hz == 6000);
+        CHECK(saw.run_until([&] { return !saw.is_motor_on(); }));
+        CHECK(saw.position() <= 0);
+    }
+
+    // Known issue: both switches are ignored for 250 ms after any edge, and not looked at again.
+    TEST_CASE("electrical noise just before the home switch does not hide it" * doctest::should_fail())
+    {
+        Saw saw({ .position = 5000 });
+        REQUIRE(start_homing(saw));
+        REQUIRE(saw.run_until([&] { return saw.position() < 300; }));
+        sim.set_pin(35, LOW);                   // the feed limit
+        sim.set_pin(35, HIGH);
+        saw.run_ms(3000);
+        CHECK_FALSE(saw.is_motor_on());
+    }
+
+    TEST_CASE("the log only has the driver mode if the setting is on")
+    {
+        Saw saw;
+        REQUIRE(start_homing(saw));
+        saw.run_ms(3000);
+        CHECK_FALSE(saw.has_logged("MODE,home"));
+    }
+}
