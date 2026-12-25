@@ -432,7 +432,9 @@ air_state_t Motion::manage_air(uint8_t gpio_on, uint8_t gpio_auto, std::function
         {
             Logger.Info(F("... Air blast activation request received, but EMS is active. Ignoring..."));
             this->_air_state = AIR_STATE::AUTO;   
+            return this->_air_state;
         }
+
         digitalWrite(SOLENOID_A_PIN, HIGH);
         Logger.Info(F("... Air blast solendoid switched on"));
         if(this->_status_flag_callback != nullptr) this->_status_flag_callback(0, 0x08);
@@ -535,8 +537,11 @@ ems_state_t Motion::manage_ems_state(uint8_t gpio_state)
                                                 // physically via the EMS switch
 
         // shutdown solenoids
-        digitalWrite(SOLENOID_A_PIN, HIGH);     // active low
-        digitalWrite(SOLENOID_B_PIN, HIGH);     // active low
+        digitalWrite(SOLENOID_A_PIN, LOW);      // active high
+        digitalWrite(SOLENOID_B_PIN, LOW);      // active high
+        if(this->_status_flag_callback != nullptr) this->_status_flag_callback(1, 0x0C);
+                                                // clear the coolant and air flags here. The blade monitor only clears
+                                                // them when it switches the solenoids off itself.
         Logger.Info(F("... Emergency shutdown performed, blade, feed and solenoids have been shutdown."));
         this->_ems_state = EMS_STATE::SHUTDOWN;
         this->_state = MOTION_STATE::SHUTDOWN;
