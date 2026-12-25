@@ -60,7 +60,7 @@ void setup()
   //
   // Startup
   //
-  Logger.Info_f(F("Copyright 2026, Thor Schueler, Firmware Version: %d.%d.%d"), FW_VERSION_MAJOR, FW_VERSION_MINOR, FW_BUILD_NUMBER);
+  Logger.Info_f(F("Copyright 2026, Thor Schueler, Firmware Version: %d.%d.%d.%d+%s"), FW_VERSION_MAJOR, FW_VERSION_MINOR, FW_VERSION_PATCH, FW_BUILD_NUMBER, FW_BUILD_COMMIT);
   Logger.Info_f(F("Loop task stack size: %i"), getArduinoLoopTaskStackSize());
   Logger.Info_f(F("Loop task stack high water mark: %i"), uxTaskGetStackHighWaterMark(NULL));
   Logger.Info_f(F("Total heap: %d"), ESP.getHeapSize()); 

@@ -302,7 +302,12 @@ void Display::draw_canvas()
         this->setTextSize(1);
         this->pushImage(0, 0, 480, 320, (lgfx::rgb565_t*)background);
         this->setCursor(370, 5);
-        this->printf("%d.%d.%d", FW_VERSION_MAJOR, FW_VERSION_MINOR, FW_BUILD_NUMBER);
+        this->printf("%d.%d.%d.%d", FW_VERSION_MAJOR, FW_VERSION_MINOR, FW_VERSION_PATCH, FW_BUILD_NUMBER);
+        // the commit is in the startup log as well, so leave it out if it would run off the screen.
+        if(this->getCursorX() + this->textWidth("+") + this->textWidth(FW_BUILD_COMMIT) <= this->width())
+        {
+            this->printf("+%s", FW_BUILD_COMMIT);
+        }
         xSemaphoreGive(this->_display_mutex);
     }    
 }
