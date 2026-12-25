@@ -528,8 +528,14 @@ ems_state_t Motion::manage_ems_state(uint8_t gpio_state)
 {
     if(!gpio_state)
     {
+        // set the state before switching anything off, so that a task that is just enabling the stepper
+        // sees the shutdown and disables it again.
+        this->_ems_state = EMS_STATE::SHUTDOWN;
+        this->_state = MOTION_STATE::SHUTDOWN;
+
         // shudown feed first
         digitalWrite(EN_PIN, HIGH);             // active low
+        this->_step_balance.store(0);           // drop queued wheel steps, they must not run after the shutdown
 
         // shutdown pwoer relay 
         digitalWrite(POWER_RELAY_PIN, HIGH);    // active low
@@ -543,8 +549,6 @@ ems_state_t Motion::manage_ems_state(uint8_t gpio_state)
                                                 // clear the coolant and air flags here. The blade monitor only clears
                                                 // them when it switches the solenoids off itself.
         Logger.Info(F("... Emergency shutdown performed, blade, feed and solenoids have been shutdown."));
-        this->_ems_state = EMS_STATE::SHUTDOWN;
-        this->_state = MOTION_STATE::SHUTDOWN;
         this->_frequency = 0;
     }
     else
@@ -872,6 +876,10 @@ void Motion::manual_feed_runner(void* args)
         last_us = now_us;
         _this->_should_use_task_for_manual_speed = Config::Jobs().use_task_for_manual_feeding;
 
+        // a wheel click that was being processed when the EMS was pressed can still queue steps, so keep
+        // the queue empty for as long as the EMS is active.
+        if(_this->_ems_state == EMS_STATE::SHUTDOWN) _this->_step_balance.store(0);
+
         if(balance != _this->_step_balance.load() || !running || abs(balance) < STEP_DECAY_FLOOR)
         {
             balance = _this->_step_balance.load(); 
@@ -894,7 +902,7 @@ void Motion::manual_feed_runner(void* args)
         // 
         // Start motion
         //
-        if(!running && abs(balance) > DEAD_BAND && _this->can_feed(desired_direction))
+        if(!running && _this->_ems_state != EMS_STATE::SHUTDOWN && abs(balance) > DEAD_BAND && _this->can_feed(desired_direction))
         {
             if(_this->_should_use_task_for_manual_speed && _this->_manual_speed_task == NULL) xTaskCreate(manual_speed_monitor, "manualSpeedMonitor", 2048, _this, 1, &_this->_manual_speed_task);
             digitalWrite(DIR_PIN, desired_direction);
@@ -939,7 +947,7 @@ void Motion::manual_feed_runner(void* args)
             // Evaluate Stop hystereis
             //
             balance = _this->_step_balance.load();
-            if(abs(balance) < DEAD_BAND || !_this->can_feed(direction))
+            if(abs(balance) < DEAD_BAND || !_this->can_feed(direction) || _this->_ems_state == EMS_STATE::SHUTDOWN)
             {
                 uint8_t c = 0;
                 ledc_stop(LEDC_HIGH_SPEED_MODE, LEDC_CHANNEL_0, 0);
