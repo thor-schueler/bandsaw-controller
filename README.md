@@ -220,9 +220,11 @@ purpose: the program starts in `main.cpp`.
    arduino-cli lib install "PCF8575 library@2.0.1" ArduinoJson@6.21.0 LovyanGFX@1.2.21 TMCStepper@0.7.3
    ```
 
-3. Compile from the repository folder:
+3. Compile from the repository folder. The first line works out the build number, so run it before
+   every build. It needs Python and a full git clone:
 
    ```bash
+   python3 build_number.py
    FQBN=esp32:esp32:esp32:JTAGAdapter=default,PSRAM=enabled,PartitionScheme=default,CPUFreq=240,FlashMode=qio,FlashFreq=80,FlashSize=4M,UploadSpeed=921600,LoopCore=1,EventsCore=1,DebugLevel=error,EraseFlash=none,ZigbeeMode=default
    arduino-cli compile --fqbn "$FQBN" \
      --build-property "compiler.cpp.extra_flags=-DARDUINO_LOOP_STACK_SIZE=3052 -DARDUINOJSON_USE_PSRAM=1 -MMD -c -fno-exceptions" \
@@ -234,9 +236,8 @@ purpose: the program starts in `main.cpp`.
 These are the settings from `.vscode/arduino.json`, except the maximum size. That file allows 4 MB,
 but the app partition in `partitions.csv` holds 2 MB.
 
-In VS Code, the Arduino extension reads the same file. It also runs `increment_version.py` before
-each build, which raises the build number in `version.cpp`. The command line build above and the
-automatic build do not. The port is set to `COM3`, so change it to yours.
+In VS Code, the Arduino extension reads the same file. It also runs `build_number.py` before each
+build. The port is set to `COM3`, so change it to yours.
 
 GitHub Actions compiles the firmware on every push and pull request. See
 `.github/workflows/build.yml`.
@@ -450,6 +451,35 @@ To add a setting, add it to the field list in `src/config/config.h` with its def
 and step, and shrink the `reserved` array of that structure by the same number of bytes. A check box
 uses 0, 1 and 1 for the last three. The settings screen builds its controls from that list. The
 build fails if the structure changes size, because the stored settings would no longer load.
+
+### Versions and releases
+
+A version looks like `0.3.12.12+a1b2c3d`. The main screen and the serial log show it. The screen leaves
+out the commit if it does not fit.
+
+- `0.3.12` is the major, minor and patch version from `version.h`. Only a release changes it.
+- The second `12` is the build number: the number of git commits since that version was set. The commit
+  that sets the version is build 0. The same commit always gives the same number. Two branches can
+  share a number, so check the commit as well.
+- `a1b2c3d` is the git commit. A `*` after it means that the build had uncommitted changes.
+
+`build_number.py` writes the build number and commit to `version_build.h`, which git ignores.
+
+`release.py` sets the version. It raises the part you name, sets the parts after it to 0 and commits
+`version.h` with a message such as `chore(release): 0.4.0`. It never pushes.
+
+To release through a pull request:
+
+1. Run `python3 release.py minor` on a branch, or `patch` or `major`. It does not create a tag there,
+   because merging can create a different commit.
+2. Merge the pull request, update `master` and run `python3 release.py tag`. It tags the commit that
+   brought the new version into `master`, such as `v0.4.0`.
+3. Push the tag with the command that it prints.
+
+To release straight from `master`, run the first command there. It also creates the tag. Then push the
+commit and the tag with the command that it prints.
+
+To build a release, check out its tag first, such as `git checkout v0.4.0`.
 
 ## Known issues
 
