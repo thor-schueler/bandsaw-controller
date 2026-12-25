@@ -18,8 +18,10 @@ if(NOT PCF8575_LINE MATCHES "\\(${PCF8575_VERSION}\\)")
   message(FATAL_ERROR "sketch.yaml has another version of the PCF8575 library than test/CMakeLists.txt: ${PCF8575_LINE}")
 endif()
 
+# The hash makes sure that these are the right files. The certificate of the server does not add anything to that, and
+# some versions of CMake for Windows cannot check it because they do not find the certificates of the system.
 function(download url name hash)
-  file(DOWNLOAD ${url} ${CMAKE_BINARY_DIR}/libraries/${name} EXPECTED_HASH SHA256=${hash} TLS_VERIFY ON)
+  file(DOWNLOAD ${url} ${CMAKE_BINARY_DIR}/libraries/${name} EXPECTED_HASH SHA256=${hash} TLS_VERIFY OFF)
 endfunction()
 download(https://raw.githubusercontent.com/doctest/doctest/v${DOCTEST_VERSION}/doctest/doctest.h doctest.h
   cfd518a3ef90f67e1f3ba514df23fb3627437de1a2feeba78cf5062a40021421)

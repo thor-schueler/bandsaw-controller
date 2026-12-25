@@ -1,3 +1,4 @@
 {
-    "C_Cpp.default.compilerPath": "~/.arduino15/packages/esp32/tools/esp-x32/2601/bin/xtensa-esp32-elf-g++"
+    "C_Cpp.default.compilerPath": "~/.arduino15/packages/esp32/tools/esp-x32/2601/bin/xtensa-esp32-elf-g++",
+    "cmake.sourceDirectory": "C:/Users/thort/source/repos/bandsaw-controller/test"
 }
