@@ -304,6 +304,12 @@ blade_state_t Motion::activate_blade()
         return BLADE_STATE::RUNNING;    
     }
     digitalWrite(POWER_RELAY_PIN, LOW);
+    if(this->_ems_state == EMS_STATE::SHUTDOWN)
+    {
+        // the emergency stop was pressed after the check above
+        digitalWrite(POWER_RELAY_PIN, HIGH);
+        return BLADE_STATE::STOPPED;
+    }
     Logger.Info(F("... Saw blade has been actviated."));
     return BLADE_STATE::RUNNING;
 }
@@ -460,6 +466,7 @@ air_state_t Motion::manage_air(uint8_t gpio_on, uint8_t gpio_auto, std::function
         }
 
         digitalWrite(SOLENOID_A_PIN, HIGH);
+        if(this->_ems_state == EMS_STATE::SHUTDOWN) digitalWrite(SOLENOID_A_PIN, LOW);      // pressed after the check above
         Logger.Info(F("... Air blast solendoid switched on"));
         if(this->_status_flag_callback != nullptr) this->_status_flag_callback(0, 0x08);
         this->_air_state = AIR_STATE::ON;
@@ -519,6 +526,7 @@ coolant_state_t Motion::manage_coolant(uint8_t gpio_on, uint8_t gpio_auto, std::
         }
         
         digitalWrite(SOLENOID_B_PIN, HIGH);
+        if(this->_ems_state == EMS_STATE::SHUTDOWN) digitalWrite(SOLENOID_B_PIN, LOW);      // pressed after the check above
         Logger.Info(F("... Coolant solendoid switched on"));
         if(this->_status_flag_callback != nullptr) this->_status_flag_callback(0, 0x04);
         this->_coolant_state = COOLANT_STATE::ON;
@@ -543,17 +551,20 @@ coolant_state_t Motion::manage_coolant(uint8_t gpio_on, uint8_t gpio_auto, std::
  * @brief Manages the EMS shutdown and startup
  * 
  * @param gpio_state - the state of the EMS gpio pin
+ * @param ems_count - only for the release: get_ems_count() from before gpio_state was read. If the emergency stop
+ * was pressed again since then, the release is ignored.
  * @return ems_state_t - The actual EMS state (active low)
  * 
  * @remarks - the actual EMS shutdown is performed via physical switch. The handler is responsible
  * for auxiliary shutdowns such as air and lubricant and feed
  */
-ems_state_t Motion::manage_ems_state(uint8_t gpio_state)
+ems_state_t Motion::manage_ems_state(uint8_t gpio_state, uint32_t ems_count)
 {
     if(!gpio_state)
     {
         // set the state before switching anything off, so that a task that is just enabling the stepper
         // sees the shutdown and disables it again.
+        this->_ems_count.fetch_add(1);
         this->_ems_state = EMS_STATE::SHUTDOWN;
         this->_state = MOTION_STATE::SHUTDOWN;
 
@@ -577,8 +588,15 @@ ems_state_t Motion::manage_ems_state(uint8_t gpio_state)
     }
     else
     {
-        this->_frequency = 0;
         this->_ems_state = EMS_STATE::RUNNING;
+        if(this->_ems_count.load() != ems_count)
+        {
+            // another task has just processed a new press. It counts before it sets the state, so this can only
+            // confirm the shutdown but never clear it.
+            this->_ems_state = EMS_STATE::SHUTDOWN;
+            return EMS_STATE::SHUTDOWN;
+        }
+        this->_frequency = 0;
         this->_state = MOTION_STATE::IDLE;
         this->_blade_stop_requested = false;
         Logger.Info(F("... Emergency shutdown cleared"));
@@ -651,7 +669,8 @@ void Motion::homing_runner(void * args)
 
     Logger.Info_f(F("...   PWM freq: %u"), ledc_get_freq(LEDC_HIGH_SPEED_MODE, LEDC_TIMER_0));
     digitalWrite(DIR_PIN, LOW);         // set direction towards home
-    digitalWrite(EN_PIN, LOW);          // enable stepper
+    if(_this->_ems_state != EMS_STATE::SHUTDOWN) digitalWrite(EN_PIN, LOW);     // enable stepper
+    if(_this->_ems_state == EMS_STATE::SHUTDOWN) digitalWrite(EN_PIN, HIGH);    // it was pressed in between
     _this->limit_isr(_this);            // check if we are already home, if so, we can skip the homing sequence.
     if(_this->_status_flag_callback != nullptr) _this->_status_flag_callback(0, 0x02);
     while(_this->_home_limit == false)
@@ -768,7 +787,8 @@ void Motion::cutting_runner(void * args)
 
     Logger.Info_f(F("...   PWM freq: %u"), ledc_get_freq(LEDC_HIGH_SPEED_MODE, LEDC_TIMER_0));
     digitalWrite(DIR_PIN, HIGH);        // set direction towards the blade
-    digitalWrite(EN_PIN, LOW);          // enable stepper
+    if(_this->_ems_state != EMS_STATE::SHUTDOWN) digitalWrite(EN_PIN, LOW);     // enable stepper
+    if(_this->_ems_state == EMS_STATE::SHUTDOWN) digitalWrite(EN_PIN, HIGH);    // it was pressed in between
     _this->limit_isr(_this);            // check if we are already at feed limit, if so, we can skip the feeding sequence.
     if(_this->_status_flag_callback != nullptr) _this->_status_flag_callback(0, 0x02);
     _this->_cutting_runner_stop_requested.store(false, std::memory_order_release);
@@ -955,6 +975,7 @@ void Motion::manual_feed_runner(void* args)
             ledc_set_freq(LEDC_HIGH_SPEED_MODE, LEDC_TIMER_0, _this->_manual_frequency.load());
             ledc_channel_config(&_channel_config);
             digitalWrite(EN_PIN, LOW);
+            if(_this->_ems_state == EMS_STATE::SHUTDOWN) digitalWrite(EN_PIN, HIGH);    // it was pressed in between
             running = true;
             fractional_steps = 0.0f;
             if(_this->_status_flag_callback != nullptr) _this->_status_flag_callback(0, 0x02);

@@ -381,7 +381,8 @@ keeps the last 23 alerts and is lost at power-off. **Clear Alerts** asks first:
 ![Emergency stop](docs/images/emergency-stop.png)
 
 Pressing the emergency stop turns off the feed motor and the blade relay, closes the air and coolant
-valves and ignores the other buttons. It also ends a handwheel move and drops any handwheel clicks that
+valves and ignores the other buttons. This happens within about 0.02 seconds, also while the blade or
+the feed is just starting. It also ends a handwheel move and drops any handwheel clicks that
 are still waiting. Releasing it returns to the main screen. The blade and feed do not restart on their
 own from the firmware's side, and the carriage stays still until you turn the handwheel again.
 
@@ -502,10 +503,6 @@ simulation. They have not been confirmed on the machine.
 
 **Affects automatic stops**
 
-- **An emergency stop right after Start or Feed is handled late.** The firmware first finishes starting.
-  It can still switch on the blade relay, and with Feed also the feed motor, before it switches both
-  off again. That takes up to about 0.8 seconds. This is one more reason why the emergency stop must cut the
-  power in hardware.
 - **Turning air or coolant from Auto to Off during a cut can leave it on.**
 - **Leftover handwheel movement can take over a feed or homing.** Clicks made against a closed limit
   are kept. The carriage can then reverse or stop while the blade keeps running.
@@ -523,8 +520,6 @@ simulation. They have not been confirmed on the machine.
 
 - Homing always ends with "Homing completed successfully", even when it was stopped early.
 - A finished cut is sometimes reported as "already at feed limit".
-- After a very short press of the emergency stop during a cut, the saw can refuse to start. Press and
-  release it once more.
 - Messages about a finished cut or homing, or a confirmation, can cover part of the emergency screen.
 - A message can disappear early if another one was shown within the last few seconds.
 - In rare cases, turning the handwheel restarts the controller. It happens when the click comes exactly

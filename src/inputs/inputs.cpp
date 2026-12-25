@@ -64,6 +64,7 @@ Inputs::Inputs()
 {
     if(Inputs::_pcf8575 == NULL) Inputs::_pcf8575 = new PCF8575(PCF8575_ADDRESS, PCF8575_SDA_PIN, PCF8575_SCL_PIN);
     _wheel_callbacks.reserve(2);
+    this->_pcf8575_mutex = xSemaphoreCreateMutex();
     __instances++;
 }
 
@@ -86,6 +87,18 @@ Inputs::~Inputs()
         this->_extended_gpio_watcher_stop_requested.store(true, std::memory_order_release);
         this->request_task_stop(this->_extendedGPIOWatcher, this->_extended_gpio_watcher_stop_requested, "extendedGPIOWatcher");
         this->_extendedGPIOWatcher = NULL;
+    }
+
+    if(this->_emergencyWatcher != NULL)
+    {
+        this->request_task_stop(this->_emergencyWatcher, this->_emergency_watcher_stop_requested, "emergencyWatcher");
+        this->_emergencyWatcher = NULL;
+    }
+
+    if(this->_pcf8575_mutex != NULL)
+    {
+        vSemaphoreDelete(this->_pcf8575_mutex);
+        this->_pcf8575_mutex = NULL;
     }
 
     if(__instances == 0)
@@ -136,6 +149,7 @@ void Inputs::request_task_stop(TaskHandle_t& task_handle, std::atomic<bool>& sto
 void Inputs::log_stack_usage()
 {
     if(this->_extendedGPIOWatcher != NULL) Logger.Info_f(F("Inputs: Extended GPIO Watcher High Water Mark: %u"), uxTaskGetStackHighWaterMark(this->_extendedGPIOWatcher));
+    if(this->_emergencyWatcher != NULL)    Logger.Info_f(F("Inputs: Emergency Watcher High Water Mark:     %u"), uxTaskGetStackHighWaterMark(this->_emergencyWatcher));
     if(this->_wheelRunner != NULL)         Logger.Info_f(F("Inputs: Wheel runner High Water Mark:          %u"), uxTaskGetStackHighWaterMark(this->_wheelRunner));
 }
 
@@ -176,6 +190,12 @@ void Inputs::begin()
  */
 void Inputs::start_monitoring()
 {
+    if(this->_emergencyWatcher == NULL)
+    {
+        Logger.Info(F("...   Configure emergency stop monitoring task"));
+        this->_emergency_watcher_stop_requested.store(false, std::memory_order_release);
+        xTaskCreatePinnedToCore(emergency_watcher, "emergencyWatcher", 3072, this, 10, &_emergencyWatcher, 1);
+    }
     if(Inputs::_extendedGPIOWatcher == NULL)
     {
         Logger.Info(F("...   Configure Extended GPIO monitoring task"));
@@ -273,24 +293,16 @@ void Inputs::extended_GPIO_watcher(void* args)
         vTaskDelay(pdMS_TO_TICKS(50));
                 // keep this larger than 10ms to prevent bounce reads on the inputs....
 
-        PCF8575::DigitalInput di = Inputs::_pcf8575->digitalReadAll();
-        uint16_t bs = 0x0000;
-        bs |= (!di.p0 & 0x01) << 0; 
-        bs |= (!di.p1 & 0x01) << 1; 
-        bs |= (!di.p2 & 0x01) << 2; 
-        bs |= (!di.p3 & 0x01) << 3; 
-        bs |= (!di.p4 & 0x01) << 4; 
-        bs |= (!di.p5 & 0x01) << 5; 
-        bs |= (!di.p6 & 0x01) << 6; 
-        bs |= (!di.p7 & 0x01) << 7; 
-        bs |= (!di.p8 & 0x01) << 8; 
-        bs |= (!di.p9 & 0x01) << 9; 
-        bs |= (!di.p10 & 0x01) << 10; 
-        bs |= (!di.p11 & 0x01) << 11; 
-        bs |= (!di.p12 & 0x01) << 12; 
-        bs |= (!di.p13 & 0x01) << 13; 
-        bs |= (!di.p14 & 0x01) << 14;
-        bs |= (!di.p15 & 0x01) << 15;  
+        const bool emergency_seen = _this->_emergency_seen.exchange(false);
+                // before reading the inputs, so that a press after this is seen in the next round
+        const uint16_t bs = _this->read_active_inputs();
+
+        if(emergency_seen && __inputs[0].inputs[EXT_GPIO_EMS].entry != nullptr)
+        {
+            // the emergency watcher has switched everything off. If the emergency stop was released again while this task
+            // was busy, the input looks unchanged below, so call the command from here. It checks what is left to do.
+            __inputs[0].inputs[EXT_GPIO_EMS].entry(__inputs[0].inputs[EXT_GPIO_EMS].ext_gpio, __inputs[0].inputs[EXT_GPIO_EMS].command.c_str());
+        }
 
         if(bs != button_state)
         {            
@@ -313,6 +325,48 @@ void Inputs::extended_GPIO_watcher(void* args)
     _this->_extendedGPIOWatcher = NULL;
     _this->_extended_gpio_watcher_stop_requested.store(false, std::memory_order_release);
     Logger.Info(F("... Extended GPIO Watcher has stopped."));
+    vTaskDelete(NULL);
+}
+
+/**
+ * @brief Task function that only watches the emergency stop. It has a higher priority than the other tasks
+ * and does nothing that takes time, so the shutdown never waits for a command or for the display.
+ * @param args - pointer to task arguments
+ */
+void Inputs::emergency_watcher(void* args)
+{
+    Inputs *_this = reinterpret_cast<Inputs *>(args);
+    bool was_pressed = false;
+    Logger.Info(F("... Emergency Watcher has started."));
+    for (;;)
+    {
+        if (_this->_emergency_watcher_stop_requested.load(std::memory_order_acquire))
+        {
+            Logger.Info(F("... Emergency Watcher shutdown requested."));
+            break;
+        }
+
+        bool pressed = !_this->digitalReadEx(EXT_GPIO_EMS);         // active low
+        if(pressed && !was_pressed)
+        {
+            // read it twice, so that a spike from the blade or the motor does not stop the saw.
+            vTaskDelay(pdMS_TO_TICKS(EMERGENCY_CONFIRM_MS));
+            pressed = !_this->digitalReadEx(EXT_GPIO_EMS);
+            if(pressed)
+            {
+                if(_this->_emergency_callback) _this->_emergency_callback();
+                _this->_emergency_seen.store(true);
+                if(_this->_extendedGPIOWatcher != NULL) xTaskNotifyGive(_this->_extendedGPIOWatcher);
+            }
+        }
+        was_pressed = pressed;
+
+        // Wait for the notification to come from the event handler
+        ulTaskNotifyTake(pdTRUE, portMAX_DELAY);
+    }
+    _this->_emergencyWatcher = NULL;
+    _this->_emergency_watcher_stop_requested.store(false, std::memory_order_release);
+    Logger.Info(F("... Emergency Watcher has stopped."));
     vTaskDelete(NULL);
 }
 
@@ -357,11 +411,9 @@ void IRAM_ATTR Inputs::on_PCF8575_input_changed()
     // debounce check here is not necessary as the task will take care of that and also filter
     // out potential doubles....
     BaseType_t xHigherPriorityTaskToken = pdFALSE;
-    if (this->_extendedGPIOWatcher != NULL)
-    {
-        vTaskNotifyGiveFromISR(this->_extendedGPIOWatcher, &xHigherPriorityTaskToken);
-        portYIELD_FROM_ISR(xHigherPriorityTaskToken);
-    }
+    if (this->_emergencyWatcher != NULL) vTaskNotifyGiveFromISR(this->_emergencyWatcher, &xHigherPriorityTaskToken);
+    if (this->_extendedGPIOWatcher != NULL) vTaskNotifyGiveFromISR(this->_extendedGPIOWatcher, &xHigherPriorityTaskToken);
+    portYIELD_FROM_ISR(xHigherPriorityTaskToken);
 }
 
 /**
@@ -408,5 +460,38 @@ void IRAM_ATTR Inputs::handle_encoder_change(void* arg)
  */
 uint8_t Inputs::digitalReadEx(uint8_t gpio)
 {
-    return this->_pcf8575->digitalRead(gpio, true);
+    // Do not use digitalRead of the library here. Even when told to read now, it returns the value from the last
+    // digitalReadAll if the input was high then, which hides that the emergency stop has just been pressed.
+    return (this->read_active_inputs() & (1u << gpio)) ? LOW : HIGH;
+}
+
+/**
+ * @brief Reads all inputs of the PCF8575 extender. Can be called from any task.
+ *
+ * @return uint16_t - a bit for each input, which is set if the input is active (low)
+ */
+uint16_t Inputs::read_active_inputs()
+{
+    xSemaphoreTake(this->_pcf8575_mutex, portMAX_DELAY);
+    PCF8575::DigitalInput di = Inputs::_pcf8575->digitalReadAll();
+    xSemaphoreGive(this->_pcf8575_mutex);
+
+    uint16_t bs = 0x0000;
+    bs |= (!di.p0 & 0x01) << 0;
+    bs |= (!di.p1 & 0x01) << 1;
+    bs |= (!di.p2 & 0x01) << 2;
+    bs |= (!di.p3 & 0x01) << 3;
+    bs |= (!di.p4 & 0x01) << 4;
+    bs |= (!di.p5 & 0x01) << 5;
+    bs |= (!di.p6 & 0x01) << 6;
+    bs |= (!di.p7 & 0x01) << 7;
+    bs |= (!di.p8 & 0x01) << 8;
+    bs |= (!di.p9 & 0x01) << 9;
+    bs |= (!di.p10 & 0x01) << 10;
+    bs |= (!di.p11 & 0x01) << 11;
+    bs |= (!di.p12 & 0x01) << 12;
+    bs |= (!di.p13 & 0x01) << 13;
+    bs |= (!di.p14 & 0x01) << 14;
+    bs |= (!di.p15 & 0x01) << 15;
+    return bs;
 }

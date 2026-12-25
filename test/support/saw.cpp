@@ -24,7 +24,7 @@ static int gpio(Button button)
 
 static int row(Button button) { return 55 + 34 * static_cast<int>(button); }    // on the main screen
 
-Saw::Saw(const Settings& settings, bool check_emergency_stop) : _position(settings.position), _check_emergency_stop(check_emergency_stop)
+Saw::Saw(const Settings& settings) : _position(settings.position)
 {
     static bool is_first = true;
     if(!is_first) FAIL("Only use one saw per test, as the firmware can only start once. Run the tests with ctest.");
@@ -75,7 +75,7 @@ void Saw::update()
     _blade_at_limit_ms = is_blade_on() && _position >= TRAVEL ? _blade_at_limit_ms + 1 : 0;
     if(_blade_at_limit_ms > 200) violation("The blade was still on at the feed limit");
 
-    if(_check_emergency_stop && _emergency_stop && sim.now_ms() > _emergency_ms + 200)
+    if(_emergency_stop && sim.now_ms() > _emergency_ms + 200)
     {
         if(is_blade_on()) violation("The blade was on during an emergency stop");
         if(is_motor_on()) violation("The feed motor was on during an emergency stop");
@@ -86,7 +86,7 @@ void Saw::update()
 
 void Saw::check_pin(int pin, bool level)
 {
-    if(!_check_emergency_stop || !_emergency_stop || sim.now_ms() <= _emergency_ms + 200) return;
+    if(!_emergency_stop || sim.now_ms() <= _emergency_ms + 200) return;
     if(pin == POWER_RELAY_PIN && !level) violation("The blade was started during an emergency stop");
     if(pin == EN_PIN && !level) violation("The feed motor was started during an emergency stop");
 }
@@ -161,7 +161,7 @@ void Saw::tap(int x, int y, int ms)
     run_ms(400);
 }
 
-void Saw::tap(Button button) { tap(30, row(button) + 15); }
+void Saw::tap(Button button, int ms) { tap(30, row(button) + 15, ms); }
 #pragma endregion
 
 #pragma region outputs

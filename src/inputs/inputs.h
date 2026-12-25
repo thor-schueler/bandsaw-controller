@@ -30,6 +30,7 @@
 #define EXT_GPIO_LIGHT_WARM 3
 #define EXT_GPIO_LIGHT_COLD 2
 #define EXT_GPIO_EMS 15
+#define EMERGENCY_CONFIRM_MS 20     // the emergency stop has to be pressed for this long
 
 /**
  * @brief defines an input entry, which determines what methods to call when 
@@ -139,6 +140,15 @@ class Inputs {
     void register_wheel_callback(const std::function<void(int, int)>& callback) { this->_wheel_callbacks.push_back(callback); };
 
     /**
+     * @brief Registers the function that switches everything off when the emergency stop is pressed.
+     * @param callback - the function to call. It has to return quickly and must not wait for the display.
+     *
+     * @remarks A task of its own calls it, so it does not have to wait until another command is done. The command that
+     * is registered for EXT_GPIO_EMS is called as well, but only once the commands before it are done.
+     */
+    void register_emergency_callback(const std::function<void()>& callback) { this->_emergency_callback = callback; };
+
+    /**
      * @brief Requests a task to stop and waits for it to acknowledge exit.
      * 
      * The task owns the actual shutdown path and clears its handle only after it has
@@ -164,6 +174,13 @@ class Inputs {
   private: 
 
     /**
+     * @brief Reads all inputs of the PCF8575 extender. Can be called from any task.
+     *
+     * @return uint16_t - a bit for each input, which is set if the input is active (low)
+     */
+    uint16_t read_active_inputs();
+
+    /**
      * @brief Task function to process changes to the inputs on the PCF8575
      * GPIO extender. This funtions runs an endless blocking loop, waiting for notification 
      * from on_PCF8575_input_changed upon which it evaluates the inputs and performs
@@ -171,6 +188,13 @@ class Inputs {
      * @param args - pointer to task arguments
      */
     static void extended_GPIO_watcher(void* args);
+
+    /**
+     * @brief Task function that only watches the emergency stop. It has a higher priority than the other tasks
+     * and does nothing that takes time, so the shutdown never waits for a command or for the display.
+     * @param args - pointer to task arguments
+     */
+    static void emergency_watcher(void* args);
 
     /**
      * @brief Task function managing wheel movements. This task runs an endless blocking loop,
@@ -195,8 +219,11 @@ class Inputs {
     void IRAM_ATTR on_PCF8575_input_changed();
 
     std::vector<std::function<void(int, int)>> _wheel_callbacks;
+    std::function<void()> _emergency_callback;
     inline static PCF8575* _pcf8575 = NULL;
+    SemaphoreHandle_t _pcf8575_mutex = NULL;                    // several tasks read the expander
     TaskHandle_t _extendedGPIOWatcher = NULL;
+    TaskHandle_t _emergencyWatcher = NULL;
     TaskHandle_t _wheelRunner = NULL;
     int16_t _wheel_encoded = 0x0;
     int16_t _wheel_position = 0x0;
@@ -204,6 +231,8 @@ class Inputs {
     std::atomic<bool> _pause {false};
     std::atomic<bool> _wheelRunner_stop_requested {false};
     std::atomic<bool> _extended_gpio_watcher_stop_requested {false};
+    std::atomic<bool> _emergency_watcher_stop_requested {false};
+    std::atomic<bool> _emergency_seen {false};                  // set by the emergency watcher for each press
 
 };
 

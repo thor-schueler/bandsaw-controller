@@ -1,6 +1,7 @@
 // Copyright (c) Thor Schueler. All rights reserved.
 // SPDX-License-Identifier: MIT
 
+#include <array>
 #include "support/saw.h"
 
 static void check_all_off(Saw& saw)
@@ -29,52 +30,107 @@ TEST_SUITE("emergency stop")
         check_all_off(saw);
     }
 
-    // Known issue: an input that takes a while, like starting the blade, delays the emergency stop until it is done.
-    TEST_CASE("the blade does not start if it is pressed right after start" * doctest::should_fail())
+    TEST_CASE("nothing starts if it is pressed right after start or feed")
     {
-        Saw saw;
-        saw.press(Button::Start);
-        saw.set_emergency_stop(true);
-        for(int ms = 0; ms < 1000; ms++)
-        {
-            saw.run_ms(1);
-            REQUIRE_FALSE(saw.is_blade_on());
-        }
-    }
-
-    TEST_CASE("the feed does not start if it is pressed right after feed" * doctest::should_fail())
-    {
-        Saw saw;
-        saw.press(Button::Feed);
-        saw.set_emergency_stop(true);
-        for(int ms = 0; ms < 1000; ms++)
-        {
-            saw.run_ms(1);
-            REQUIRE_FALSE(saw.is_motor_on());
-        }
-    }
-
-    TEST_CASE("everything is off 750 ms after pressing it no matter when")
-    {
-        Saw saw({ .air = Mode::Auto, .coolant = Mode::Auto }, false);   // see above
-        for(int i = 0; i < 25; i++)
+        Saw saw({ .air = Mode::Auto, .coolant = Mode::Auto });
+        for(int i = 0; i < 28; i++)
         {
             CAPTURE(i);
-            saw.press(i % 2 ? Button::Start : Button::Feed);
-            saw.run_ms(37 * i);
+            const Button button = i % 2 ? Button::Start : Button::Feed;
+            if(i % 4 < 2) saw.press(button);    // once with the button and once on the screen
+            else saw.tap(button, 50);
+            saw.run_ms(29 * i);
             saw.set_emergency_stop(true);
-            saw.run_ms(750);
-            check_all_off(saw);
-            saw.run_ms(2250);
+            saw.run_ms(50);
+            for(int ms = 0; ms < 1500; ms++)
+            {
+                saw.run_ms(1);
+                REQUIRE_FALSE(saw.is_blade_on());
+                REQUIRE_FALSE(saw.is_motor_on());
+            }
             check_all_off(saw);
             saw.set_emergency_stop(false);
-            saw.run_ms(1500);
+            saw.run_ms(3000);
             check_all_off(saw);
         }
         saw.press(Button::Feed);
         saw.run_ms(3000);
         CHECK(saw.is_moving());
         CHECK(saw.is_air_open());
+    }
+
+    TEST_CASE("a short press stops everything for good at any moment")
+    {
+        Saw saw;
+        for(int i = 0; i < 24; i++)
+        {
+            CAPTURE(i);
+            const Button button = std::array{ Button::Feed, Button::Start, Button::Home }[i % 3];
+            if(i % 2) saw.press(button);
+            else saw.tap(button, 50);
+            saw.run_ms(71 * i);
+            saw.set_emergency_stop(true);
+            saw.run_ms(30 + i % 7 * 25);
+            saw.set_emergency_stop(false);
+            check_all_off(saw);
+            for(int ms = 0; ms < 4000; ms++)
+            {
+                saw.run_ms(1);
+                REQUIRE_FALSE(saw.is_blade_on());
+                REQUIRE_FALSE(saw.is_motor_on());
+            }
+            CHECK_FALSE(saw.shows_emergency());
+
+            saw.press(Button::Start);           // and the saw can be used again
+            saw.run_ms(800);
+            REQUIRE(saw.is_blade_on());
+            saw.press(Button::Start);
+            saw.run_ms(800);
+            REQUIRE_FALSE(saw.is_blade_on());
+            if(saw.position() < 3000) { saw.turn_wheel(80, 40); saw.run_ms(6000); }
+            if(saw.position() > 15000) { saw.turn_wheel(-80, 40); saw.run_ms(6000); }
+        }
+    }
+
+    TEST_CASE("pressing it again while the release is processed stops everything")
+    {
+        Saw saw;
+        for(int ms = 5; ms < 400; ms += 23)
+        {
+            CAPTURE(ms);
+            saw.press(Button::Feed);
+            saw.run_ms(1500);
+            REQUIRE(saw.is_moving());
+            saw.set_emergency_stop(true);
+            saw.run_ms(60);
+            saw.set_emergency_stop(false);
+            saw.run_ms(ms);
+            saw.set_emergency_stop(true);
+            saw.run_ms(1000);
+            saw.press(Button::Start);
+            saw.press(Button::Home);
+            saw.run_ms(1000);
+            check_all_off(saw);
+            saw.set_emergency_stop(false);
+            saw.run_ms(2000);
+            check_all_off(saw);
+        }
+    }
+
+    TEST_CASE("a spike of a few milliseconds does not stop the saw")
+    {
+        Saw saw;
+        saw.press(Button::Feed);
+        saw.run_ms(3000);
+        for(int i = 0; i < 20; i++)
+        {
+            saw.set_emergency_stop(true);
+            saw.run_ms(5);
+            saw.set_emergency_stop(false);
+            saw.run_ms(50 + i * 7);
+        }
+        CHECK(saw.is_blade_on());
+        CHECK(saw.is_moving());
     }
 
     TEST_CASE("the screen shows it")
@@ -295,21 +351,5 @@ TEST_SUITE("emergency stop")
         saw.tap_proceed();
         saw.run_ms(1000);
         CHECK(saw.shows_emergency());
-    }
-
-    // Known issue: the task that ends the cut sets the state to shut down after the release has cleared it.
-    TEST_CASE("the saw works after a very short press during a cut" * doctest::should_fail())
-    {
-        Saw saw;
-        saw.press(Button::Feed);
-        saw.run_ms(3000);
-        REQUIRE(saw.is_moving());
-        saw.set_emergency_stop(true);
-        saw.run_ms(100);
-        saw.set_emergency_stop(false);
-        saw.run_ms(4000);
-        saw.press(Button::Start);
-        saw.run_ms(800);
-        CHECK(saw.is_blade_on());
     }
 }

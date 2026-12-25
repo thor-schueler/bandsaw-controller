@@ -93,6 +93,7 @@ void Controller::begin()
         this->_display->start_feed_animation([this](){ return this->_motion->feed_rate_ipm(); });
     }
 
+    this->_inputs->register_emergency_callback([this](){ this->_motion->manage_ems_state(LOW); });
     this->_inputs->register_wheel_callback([this](int dir, int steps){ _motion->process_wheel_movement(dir, steps);});
     this->_inputs->register_wheel_callback([this](int dir, int steps){ _display->process_alerts_wheel_movement(dir, steps);});
     this->_inputs->register_wheel_callback([this](int dir, int steps){ _display->process_settings_wheel_movement(dir, steps);});
@@ -298,6 +299,8 @@ void Controller::manage_lights(uint8_t gpio, const char* command)
  */         
 void Controller::toggle_saw_blade(uint8_t gpio, const char* command)
 {
+    const uint32_t ems_count = this->_motion->get_ems_count();
+            // to notice an emergency stop while this is waiting, even if it has been released again.
     if(!this->_inputs->digitalReadEx(EXT_GPIO_EMS)) return;
             // do nothing when EMS (active low) is active. 
     
@@ -348,6 +351,7 @@ void Controller::toggle_saw_blade(uint8_t gpio, const char* command)
         this->_display->set_button_tab(gpio, TOUCH_TAB_STATE::ON);
         this->_display->actions_overlay(true, blade_on, blade_on_size, "", action_green);
         vTaskDelay(pdMS_TO_TICKS(250));
+        if(this->_motion->get_ems_count() != ems_count) return;     // EMS_change takes care of the display
         if(this->_motion->activate_blade() != BLADE_STATE::RUNNING)
         {
             vTaskDelay(pdMS_TO_TICKS(250)); 
@@ -388,6 +392,8 @@ void Controller::toggle_saw_blade(uint8_t gpio, const char* command)
  */         
 void Controller::toggle_feed(uint8_t gpio, const char* command)
 {
+    const uint32_t ems_count = this->_motion->get_ems_count();
+            // to notice an emergency stop while this is waiting, even if it has been released again.
     if(!this->_inputs->digitalReadEx(EXT_GPIO_EMS)) return;
             // do nothing when EMS (active low) is active. 
 
@@ -411,6 +417,7 @@ void Controller::toggle_feed(uint8_t gpio, const char* command)
         // machine is idle, we need to ensure the blade is running and start feeding
         this->_display->feeding_complete();
         vTaskDelay(pdMS_TO_TICKS(200));
+        if(this->_motion->get_ems_count() != ems_count) return;     // EMS_change takes care of the display
         this->_display->set_button(gpio, TOUCH_TAB_STATE::ON);
         this->_display->set_button_tab(gpio, TOUCH_TAB_STATE::ON); 
         if(this->_motion->get_blade_status() == BLADE_STATE::STOPPED)
@@ -422,9 +429,11 @@ void Controller::toggle_feed(uint8_t gpio, const char* command)
             // display. 
             this->_display->set_button_tab(EXT_GPIO_START_PIN, TOUCH_TAB_STATE::ON);
             vTaskDelay(pdMS_TO_TICKS(250));
+            if(this->_motion->get_ems_count() != ems_count) return;
             if(this->_motion->activate_blade() != BLADE_STATE::RUNNING)
             { 
                 vTaskDelay(pdMS_TO_TICKS(250));
+                if(this->_motion->get_ems_count() != ems_count) return;
                 this->_display->set_button_tab(EXT_GPIO_START_PIN, TOUCH_TAB_STATE::OFF);
                 this->_display->add_alert(F("Unable to start the blade. Cannot proceed feeding."));
                 this->_display->set_button(gpio, TOUCH_TAB_STATE::OFF);
@@ -435,6 +444,7 @@ void Controller::toggle_feed(uint8_t gpio, const char* command)
             vTaskDelay(pdMS_TO_TICKS(250));
         }
 
+        if(this->_motion->get_ems_count() != ems_count) return;
         this->_display->feeds_and_speeds_overlay(true, this->_motion->feed_rate_ipm(), true, [this](){ return this->_motion->feed_rate_ipm(); });
         this->_display->start_cutting_chart([this](){ return _motion->get_cutting_metric(); });
         this->_motion->feed([this, gpio](bool user_initiated){ 
@@ -578,38 +588,52 @@ void Controller::toggle_off(uint8_t gpio, const char* command)
  * @param gpio - GPIO for the start/stop toggle.
  * @param command - Command name passed in from the input watcher
  * 
- * @remarks - the actual EMS shutdown is performed via physical switch. The handler is responsible
- * for auxiliary shutdowns such as air and lubricant and feed
+ * @remarks - the actual EMS shutdown is performed via physical switch. The emergency watcher in Inputs has already
+ * switched off everything else. This handler updates the display, and allows the saw to be used again after the release.
  */
 void Controller::EMS_change(uint8_t gpio, const char* command)
 {
-    uint8_t io = this->_inputs->digitalReadEx(gpio);
-    ems_state_t s = this->_motion->manage_ems_state(io);
+    if(this->_motion->get_ems_state() != EMS_STATE::SHUTDOWN) return;       // not pressed for long enough
+    if(!this->_is_emergency_shown) this->show_emergency();
+    if(!this->_inputs->digitalReadEx(gpio)) return;                         // still pressed
 
-    if(s == EMS_STATE::SHUTDOWN)
+    // Homing or cutting only notices the shutdown after a moment. Only clear it once that has ended, otherwise it
+    // could go on, or change the state to shutdown afterwards.
+    uint32_t ems_count;
+    do
     {
-        this->_inputs->pause_monitoring();
-        this->_display->pause_tasks();
-        this->_display->set_button_tab(EXT_GPIO_START_PIN, TOUCH_TAB_STATE::OFF); 
-        this->_display->set_button_tab(EXT_GPIO_HOME_PIN, TOUCH_TAB_STATE::OFF); 
-        this->_display->set_button_tab(EXT_GPIO_ENGAGE_PIN, TOUCH_TAB_STATE::OFF); 
-        
-        this->_display->set_button_tab(EXT_GPIO_LUBE_AUTO, (!this->_inputs->digitalReadEx(EXT_GPIO_LUBE_AUTO) || !this->_inputs->digitalReadEx(EXT_GPIO_LUBE_ON)) ? TOUCH_TAB_STATE::WAITING : TOUCH_TAB_STATE::OFF);
-        this->_display->set_button_tab(EXT_GPIO_AIR_AUTO, (!this->_inputs->digitalReadEx(EXT_GPIO_AIR_AUTO) || !this->_inputs->digitalReadEx(EXT_GPIO_AIR_ON)) ? TOUCH_TAB_STATE::WAITING : TOUCH_TAB_STATE::OFF);
-        vTaskDelay(pdMS_TO_TICKS(75));
-        this->_display->ems_overlay(true);
+        while(this->_motion->has_feed_task() || !this->_inputs->digitalReadEx(gpio)) vTaskDelay(pdMS_TO_TICKS(50));
+        ems_count = this->_motion->get_ems_count();
     }
-    else
-    {
-        this->_display->ems_overlay(false);
-        this->manage_coolant(EXT_GPIO_LUBE_AUTO, "");       // force re-evaluation of coolant state
-        this->manage_air(EXT_GPIO_AIR_AUTO, "");            // force re-evaluation of air state
-        this->manage_lights(EXT_GPIO_LIGHT_COLD, "");       // force re-evaluation of light state
-        this->_display->resume_tasks();
-        this->_inputs->resume_monitoring();
-        this->_display->feeds_and_speeds_overlay(true, this->_motion->feed_rate_ipm(), true, [this](){ return this->_motion->feed_rate_ipm(); });
-        this->_display->start_feed_animation([this](){ return this->_motion->feed_rate_ipm(); });
-    }
+    while(!this->_inputs->digitalReadEx(gpio) || this->_motion->manage_ems_state(HIGH, ems_count) == EMS_STATE::SHUTDOWN);
+
+    this->_is_emergency_shown = false;
+    this->_display->ems_overlay(false);
+    this->manage_coolant(EXT_GPIO_LUBE_AUTO, "");       // force re-evaluation of coolant state
+    this->manage_air(EXT_GPIO_AIR_AUTO, "");            // force re-evaluation of air state
+    this->manage_lights(EXT_GPIO_LIGHT_COLD, "");       // force re-evaluation of light state
+    this->_display->resume_tasks();
+    this->_inputs->resume_monitoring();
+    this->_display->feeds_and_speeds_overlay(true, this->_motion->feed_rate_ipm(), true, [this](){ return this->_motion->feed_rate_ipm(); });
+    this->_display->start_feed_animation([this](){ return this->_motion->feed_rate_ipm(); });
+}
+
+/**
+ * @brief Shows the emergency screen and pauses everything that draws on the main screen or reacts to the buttons.
+ */
+void Controller::show_emergency()
+{
+    this->_is_emergency_shown = true;
+    this->_inputs->pause_monitoring();
+    this->_display->pause_tasks();
+    this->_display->set_button_tab(EXT_GPIO_START_PIN, TOUCH_TAB_STATE::OFF);
+    this->_display->set_button_tab(EXT_GPIO_HOME_PIN, TOUCH_TAB_STATE::OFF);
+    this->_display->set_button_tab(EXT_GPIO_ENGAGE_PIN, TOUCH_TAB_STATE::OFF);
+
+    this->_display->set_button_tab(EXT_GPIO_LUBE_AUTO, (!this->_inputs->digitalReadEx(EXT_GPIO_LUBE_AUTO) || !this->_inputs->digitalReadEx(EXT_GPIO_LUBE_ON)) ? TOUCH_TAB_STATE::WAITING : TOUCH_TAB_STATE::OFF);
+    this->_display->set_button_tab(EXT_GPIO_AIR_AUTO, (!this->_inputs->digitalReadEx(EXT_GPIO_AIR_AUTO) || !this->_inputs->digitalReadEx(EXT_GPIO_AIR_ON)) ? TOUCH_TAB_STATE::WAITING : TOUCH_TAB_STATE::OFF);
+    vTaskDelay(pdMS_TO_TICKS(75));
+    this->_display->ems_overlay(true);
 }
 
 /**
@@ -620,6 +644,8 @@ void Controller::EMS_change(uint8_t gpio, const char* command)
  */
 void Controller::home(uint8_t gpio, const char* command)
 {
+    const uint32_t ems_count = this->_motion->get_ems_count();
+            // to notice an emergency stop while this is waiting, even if it has been released again.
     if(!this->_inputs->digitalReadEx(EXT_GPIO_EMS)) return;
             // do nothing when EMS (active low) is active. 
         
@@ -650,6 +676,7 @@ void Controller::home(uint8_t gpio, const char* command)
     {
         this->_display->feeding_complete();
         vTaskDelay(pdMS_TO_TICKS(200));
+        if(this->_motion->get_ems_count() != ems_count) return;     // EMS_change takes care of the display
         this->_display->set_workarea_title(homing_title, homing_title_size, "");
         this->_display->feeds_and_speeds_overlay(true, this->_motion->feed_rate_ipm(), true, [this](){ return this->_motion->feed_rate_ipm(); });
         this->_display->start_homing_animation();
