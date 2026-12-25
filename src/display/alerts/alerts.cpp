@@ -268,7 +268,7 @@ void Display::write_alerts(uint8_t start, uint8_t size, uint8_t index)
     else
     {
         s.setTextSize(1);
-        for(uint8_t i = start; i < start + size && i < MAX_ALERTS && i < _count; i++) 
+        for(int i = start; i < start + size && i < MAX_ALERTS && i < _count; i++) 
         {
             if( i - start != index) s.setTextColor(BORG_GREEN, TFT_BLACK);
             else
