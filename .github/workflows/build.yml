@@ -1,0 +1,58 @@
+name: Build firmware
+
+on:
+  push:
+  pull_request:
+
+permissions:
+  contents: read
+
+env:
+  # The last version that .vscode/c_cpp_properties.json named before its paths
+  # were changed to 3.*.
+  ESP32_CORE_VERSION: 3.3.11
+  ESP32_INDEX_URL: https://espressif.github.io/arduino-esp32/package_esp32_index.json
+  # Size of the app partition in partitions.csv (0x200000).
+  APP_PARTITION_SIZE: 2097152
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    defaults:
+      run:
+        working-directory: bandsaw-controller
+    steps:
+      # arduino-cli requires the folder to have the same name as the .ino file.
+      - uses: actions/checkout@v7
+        with:
+          path: bandsaw-controller
+
+      - uses: arduino/setup-arduino-cli@v2
+        with:
+          version: 1.x
+
+      - name: Install ESP32 core
+        run: |
+          arduino-cli core update-index --additional-urls "$ESP32_INDEX_URL"
+          arduino-cli core install "esp32:esp32@$ESP32_CORE_VERSION" --additional-urls "$ESP32_INDEX_URL"
+
+      - name: Install the libraries listed in sketch.yaml
+        run: |
+          mapfile -t libraries < <(sed -nE 's/^ *- "(.+) \(([^)]+)\)".*$/\1@\2/p' sketch.yaml)
+          printf '%s\n' "${libraries[@]}"
+          arduino-cli lib update-index
+          arduino-cli lib install "${libraries[@]}"
+
+      - name: Compile with the settings from .vscode/arduino.json
+        run: |
+          config=.vscode/arduino.json
+          fqbn=$(jq -r '"\(.board):\(.configuration)"' "$config")
+          # upload.maximum_size is replaced so that a firmware too big for its
+          # partition fails here instead of on the device.
+          mapfile -t properties < <(jq -r '.buildPreferences[] | select(.[0] != "upload.maximum_size") | "--build-property=\(.[0])=\(.[1])"' "$config")
+          arduino-cli compile \
+            --fqbn "$fqbn" \
+            "${properties[@]}" \
+            --build-property "upload.maximum_size=$APP_PARTITION_SIZE" \
+            .
