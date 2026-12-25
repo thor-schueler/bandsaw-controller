@@ -373,9 +373,6 @@ keeps the last 23 alerts and is lost at power-off. **Clear Alerts** asks first:
 
 ![Confirmation](docs/images/dialog.png)
 
-> Tap **Clear Alerts** only briefly, then touch only **Proceed** or **Cancel**. Touching anywhere else
-> can freeze the panel. See [known issues](#known-issues).
-
 ### Emergency stop
 
 ![Emergency stop](docs/images/emergency-stop.png)
@@ -509,9 +506,6 @@ simulation. They have not been confirmed on the machine.
 - **Electrical noise can hide a limit switch.** After any edge on either switch, the firmware ignores
   both for 250 ms and does not check them again. The carriage can then drive into its end stop.
 - **A stall does not stop the feed.** It only changes the label on the screen.
-- **Touching outside the buttons of a confirmation can freeze the panel.** After that, the firmware
-  may no longer see the emergency stop input. Keeping the finger on the button that opened the
-  confirmation counts as well, so tap it only briefly.
 - **A task that does not stop in time is treated as stopped.** The minimum timeout of 1500 ms makes
   this less likely but does not rule it out.
 - **Stopping a cut stops the blade before the feed.** The feed runs on for at least 250 ms.

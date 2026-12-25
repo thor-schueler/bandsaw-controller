@@ -63,7 +63,7 @@ public:
     void tap(Button button, int ms = 100);
     void tap_alerts() { tap(440, 168); }
     void tap_settings() { tap(30, 275); }
-    void tap_line(int line, int ms = 40) { tap(410, 108 + line * 35, ms); } // the menu on the right of the settings and alerts screens
+    void tap_line(int line, int ms = 100) { tap(410, 108 + line * 35, ms); }  // the menu on the right of the settings and alerts screens
     void tap_proceed() { tap(90, 205); }
     void tap_cancel() { tap(255, 205); }
 

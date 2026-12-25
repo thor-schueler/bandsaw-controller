@@ -82,13 +82,16 @@ bool Dialog::show(const char *message)
         vTaskDelay(pdMS_TO_TICKS(50));
         if (xSemaphoreTake(this->_mutex, portMAX_DELAY) == pdTRUE)
         {
-            if(_parent->getTouch(&tx, &ty))
-            {
-                if(ty < T_B1_Y || ty > (T_B1_Y + T_B1_H) || tx < T_B1_X || tx > (T_B2_X + T_B2_W) || (tx > (T_B1_X + T_B1_W) && tx < T_B2_W )) continue;
-                else if(tx > T_B1_X && tx < T_B2_X) { status = true; should_break = true; }
-                else if(tx > T_B2_X) should_break = true;    
-            }
+            const bool has_touch = _parent->getTouch(&tx, &ty);
             xSemaphoreGive(this->_mutex);
+
+            // Anything beside the buttons is ignored. That includes the finger that is still on the button that has
+            // opened the dialog.
+            if(has_touch && ty >= T_B1_Y && ty <= T_B1_Y + T_B1_H)
+            {
+                if(tx >= T_B1_X && tx <= T_B1_X + T_B1_W) { status = true; should_break = true; }
+                else if(tx >= T_B2_X && tx <= T_B2_X + T_B2_W) should_break = true;
+            }
         }
     }
 
