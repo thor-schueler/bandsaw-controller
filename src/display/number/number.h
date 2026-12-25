@@ -5,6 +5,7 @@
 #define _NUMBER_H_
 
 #include <Arduino.h>
+#include <limits>
 #include "src/display/display.h"
 #include "src/display/control/control.h"
 
@@ -22,8 +23,12 @@ class Number : public IControl<T>
          * @brief Creates a new instance of Number. 
          * @param name - the name of the variable the control is bound to
          * @param description - the description of the control. Used to render informative text 
+         * @param min - the smallest value that can be selected
+         * @param max - the largest value that can be selected
+         * @param step - the amount a single wheel click changes the value
          */
-        Number(String name, String description) : IControl<T>(name, description) {}
+        Number(String name, String description, T min = 0, T max = std::numeric_limits<T>::max(), T step = 1) 
+            : IControl<T>(name, description), _min_value(min), _max_value(max), _step_size(step) {}
        
         /**
          * @brief Loads the control and initializes the view state
@@ -83,6 +88,9 @@ class Number : public IControl<T>
 
     private:
         T _value = 0;
+        const T _min_value;
+        const T _max_value;
+        const T _step_size;
         bool _has_changes = false;
 
         uint8_t volatile_x1 = 0;

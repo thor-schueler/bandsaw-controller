@@ -238,13 +238,13 @@ void Display::draw_settings(const settings_t& value, const field_info_t* fields,
                 if(__controls[i] == nullptr) __controls[i] = new Checkbox(field.name, prettify(field.name));
                 break;
             case field_type_t::uint8_t:
-                if(__controls[i] == nullptr) __controls[i] = new Number<uint8_t>(field.name, prettify(field.name));
+                if(__controls[i] == nullptr) __controls[i] = new Number<uint8_t>(field.name, prettify(field.name), field.min, field.max, field.step);
                 break; 
             case field_type_t::uint16_t:
-                if(__controls[i] == nullptr) __controls[i] = new Number<uint16_t>(field.name, prettify(field.name));
+                if(__controls[i] == nullptr) __controls[i] = new Number<uint16_t>(field.name, prettify(field.name), field.min, field.max, field.step);
                 break;     
             case field_type_t::uint32_t:
-                if(__controls[i] == nullptr) __controls[i] = new Number<uint32_t>(field.name, prettify(field.name));
+                if(__controls[i] == nullptr) __controls[i] = new Number<uint32_t>(field.name, prettify(field.name), field.min, field.max, field.step);
                 break;           
             case field_type_t::float_t:
                 //Logger.Info_f(field.format_string, field.name, *reinterpret_cast<const float*>(ptr));

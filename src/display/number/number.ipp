@@ -65,7 +65,7 @@ void Number<T>::process_touch(uint16_t x, uint16_t y)
 }
 
 /**
- * @brief Processes the wheel movement. 
+ * @brief Processes the wheel movement. Each call changes the value by one step and stops at the limits. 
  * 
  * @param direction - the direction of move 
  * @param steps - the number of steps taken
@@ -74,7 +74,17 @@ template<typename T>
 void Number<T>::process_wheel_movement(int direction, int steps) 
 {
     //this->_value += direction * steps;
-    direction > 0 ? this->_value++ : this->_value--;
+    T next;
+    if(direction > 0) next = (this->_value >= this->_max_value || this->_max_value - this->_value < this->_step_size) ? this->_max_value : this->_value + this->_step_size;
+    else next = (this->_value <= this->_min_value || this->_value - this->_min_value < this->_step_size) ? this->_min_value : this->_value - this->_step_size;
+        // compare the remaining distance rather than the result, since the result can wrap around
+
+    if(next < this->_min_value) next = this->_min_value;
+    if(next > this->_max_value) next = this->_max_value;
+    if(next == this->_value) return;
+        // already at the limit, nothing changed....
+
+    this->_value = next;
     this->_has_changes = true;
     if(this->on_change != nullptr) this->on_change(this);
 }
