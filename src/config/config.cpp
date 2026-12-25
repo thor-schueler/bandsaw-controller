@@ -51,7 +51,7 @@ bool read_config_section(const char* name, T& s)
 }
 
 /**
- * @brief Resets integer settings that are outside of their permitted range to their default value. 
+ * @brief Resets boolean and integer settings that are outside of their permitted range to their default value. 
  * 
  * @param name - name of the settings section, used for logging
  * @param s - the settings section to check
@@ -70,6 +70,7 @@ void sanitize_section(const char* name, T& s, const FI& f)
         uint32_t value = 0;
         switch(field.type)
         {
+            case field_type_t::bool_t:      // a setting added later takes over a reserved byte, which older versions stored uninitialized
             case field_type_t::uint8_t: value = *ptr; break;
             case field_type_t::uint16_t: value = *reinterpret_cast<const uint16_t*>(ptr); break;
             case field_type_t::uint32_t: value = *reinterpret_cast<const uint32_t*>(ptr); break;

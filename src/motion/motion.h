@@ -69,6 +69,10 @@
 #define WHEEL_PAUSE_LATENCY 5000
 #define MANUAL_SPEED_MONITORING_PERIOD 250
 
+// load logging, switched on and off by the log_feed_load setting
+#define LOG_DRIVER_MODE_SAMPLES 40      // log the driver mode every 40 samples, about every 2 seconds
+#define MOTION_RUNNER_STACK 3072        // homing and cutting tasks, includes headroom for the load logging
+
 
 enum class BLADE_STATE : bool {
     STOPPED,
@@ -395,6 +399,12 @@ class Motion
          * @return true if the blade is allowed to run, false otherwise
          */
         bool is_blade_allowed_to_run();
+
+        /**
+         * @brief Logs which chopper mode the TMC2209 is really using. Only reads from the driver, changes nothing.
+         * @param when - label for the log line, for example "feed" or "home"
+         */
+        void log_driver_mode(const char* when);
 
         HardwareSerial* _tmc_serial = nullptr;
         TMC2209Stepper* _tmc_driver = nullptr;
