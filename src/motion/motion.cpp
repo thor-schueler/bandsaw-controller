@@ -56,6 +56,30 @@ void Motion::log_stack_usage()
 }
 
 /**
+ * @brief Logs which chopper mode the TMC2209 is really using. Only reads from the driver, changes nothing.
+ * 
+ * @param when - label for the log line, for example "feed" or "home"
+ * 
+ * @remarks A high level on the SPREAD pin inverts the en_spreadCycle flag, so the requested mode and the actual 
+ * mode can differ. The fields are:
+ *          - spread_flag : en_spreadCycle as stored in the driver
+ *          - spread_pin  : level of the SPREAD pin
+ *          - stealth     : 1 = driver is running StealthChop, 0 = driver is running SpreadCycle
+ *          - error       : 1 = at least one of the reads failed, ignore the line
+ */
+void Motion::log_driver_mode(const char* when)
+{
+    bool error = false;
+    const bool spread_flag = this->_tmc_driver->en_spreadCycle();
+    error |= this->_tmc_driver->CRCerror;
+    const bool spread_pin = this->_tmc_driver->spread_en();
+    error |= this->_tmc_driver->CRCerror;
+    const bool stealth = this->_tmc_driver->stealth();
+    error |= this->_tmc_driver->CRCerror;
+    Logger.Info_f(F("MODE,%s,spread_flag=%d,spread_pin=%d,stealth=%d,error=%d"), when, spread_flag, spread_pin, stealth, error);
+}
+
+/**
  * @brief Initializes key objects and structures and starts the execution
  * 
  */
@@ -578,7 +602,7 @@ void Motion::home(std::function<void(bool)> complete)
     {
         this->_homing_runner_stop_requested.store(false, std::memory_order_release);
         TaskArgs* args = new TaskArgs { this, std::move(complete) };
-        xTaskCreatePinnedToCore(homing_runner, "homingRunner", 2048, args, 1, &_homing_task, 1);
+        xTaskCreatePinnedToCore(homing_runner, "homingRunner", MOTION_RUNNER_STACK, args, 1, &_homing_task, 1);
     }
 }
 
@@ -598,7 +622,7 @@ void Motion::feed(std::function<void(bool)> complete)
     {
         this->_cutting_runner_stop_requested.store(false, std::memory_order_release);
         TaskArgs* args = new TaskArgs { this, std::move(complete) };
-        xTaskCreatePinnedToCore(cutting_runner, "cuttingRunner", 2048, args, 1, &_cutting_task, 1);
+        xTaskCreatePinnedToCore(cutting_runner, "cuttingRunner", MOTION_RUNNER_STACK, args, 1, &_cutting_task, 1);
     }    
 }
 
@@ -642,6 +666,7 @@ void Motion::homing_runner(void * args)
                 startup_complete = true;
             }
             ledc_set_freq(LEDC_HIGH_SPEED_MODE, LEDC_TIMER_0, _this->_frequency); 
+            if(startup_complete && Config::Jobs().log_feed_load) _this->log_driver_mode("home");
         }
         if(_this->_homing_runner_stop_requested.load(std::memory_order_acquire))
         {
@@ -714,6 +739,8 @@ void Motion::cutting_runner(void * args)
     uint8_t sg_a[N] = {0,0,0,0,0};
     uint8_t period = UINT8_MAX;
     bool startup_complete = false;    
+    uint32_t samples = 0;
+    const bool log_load = Config::Jobs().log_feed_load;     // read once, so that a feed is either logged completely or not at all
 
     Logger.Info(F("... Starting feeding and cutting task"));
     _this->_state = MOTION_STATE::FEEDING;
@@ -745,6 +772,7 @@ void Motion::cutting_runner(void * args)
     _this->limit_isr(_this);            // check if we are already at feed limit, if so, we can skip the feeding sequence.
     if(_this->_status_flag_callback != nullptr) _this->_status_flag_callback(0, 0x02);
     _this->_cutting_runner_stop_requested.store(false, std::memory_order_release);
+    if(log_load) Logger.Info(F("SG,ms,hz,raw,smooth,period_ms,diag,blade,read_error"));
     while(_this->_feed_limit == false)
     {
         if(_this->_ems_state == EMS_STATE::SHUTDOWN)  break;
@@ -769,7 +797,9 @@ void Motion::cutting_runner(void * args)
         uint32_t now = millis();
         if(last > 0) period = now - last;
         last = now;
-        sg = static_cast<uint8_t>(std::min<uint16_t>(UINT8_MAX, _this->_tmc_driver->SG_RESULT()));
+        const uint16_t sg_result = _this->_tmc_driver->SG_RESULT();
+        const bool sg_read_error = _this->_tmc_driver->CRCerror;
+        sg = static_cast<uint8_t>(std::min<uint16_t>(UINT8_MAX, sg_result));
         sg_sum -= sg_a[i];
         sg_a[i] = sg;
         sg_sum += sg;
@@ -784,6 +814,21 @@ void Motion::cutting_runner(void * args)
         r |= static_cast<uint8_t>(sg_d) << 24;
         _this->_cutting_metric = r;
         if(_this->_status_sg_value_callback != nullptr) _this->_status_sg_value_callback(sg_smooth);
+
+        if(log_load)
+        {
+            // sg_result is the full 10 bit value, the chart and the smoothed value are limited to 255.
+            Logger.Info_f(F("SG,%lu,%u,%u,%u,%u,%d,%d,%d"),
+                static_cast<unsigned long>(now),
+                static_cast<unsigned>(_this->_frequency.load()),
+                static_cast<unsigned>(sg_result),
+                static_cast<unsigned>(sg_smooth),
+                static_cast<unsigned>(period),
+                digitalRead(DIAG_PIN),
+                _this->get_blade_status() == BLADE_STATE::RUNNING ? 1 : 0,
+                sg_read_error ? 1 : 0);
+            if(samples++ % LOG_DRIVER_MODE_SAMPLES == 0) _this->log_driver_mode("feed");
+        }
 
         vTaskDelay(50);                                     // delay 100ms. There is no risk here as the interrupt handler will
                                                             // disable the stepper as soon as the home limit has been hit. 

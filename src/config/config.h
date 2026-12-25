@@ -57,8 +57,8 @@ struct JOB_SETTINGS;
 
 /*
  * Field definitions: X(settings_type, member_type, name, default, min, max, step)
- * min, max and step only apply to integer settings. Stored values outside of [min, max] are reset to the
- * default when loading. Boolean settings ignore the limits and should use 0, 1, 1. 
+ * Stored values outside of [min, max] are reset to the default when loading. step only applies to integer settings.
+ * Boolean settings should use 0, 1, 1.
  */
 #define DECLARE(settings_type, member_type, name, value, min_value, max_value, step_size) member_type name = value;
 #define GENERAL_FIELDS(X)  \
@@ -73,7 +73,8 @@ struct JOB_SETTINGS;
     X(TIMEOUT_SETTINGS, uint16_t, task_shutdown_timeout , 2000, 1500, 10000, 100) 
 
 #define JOBS_FIELDS(X) \
-    X(JOB_SETTINGS, bool, use_task_for_manual_feeding, false, 0, 1, 1) 
+    X(JOB_SETTINGS, bool, use_task_for_manual_feeding, false, 0, 1, 1) \
+    X(JOB_SETTINGS, bool, log_feed_load, false, 0, 1, 1)
 
 /**
  * Stores general settings
@@ -82,7 +83,7 @@ typedef struct GENERAL_SETTINGS : SETTINGS
 {
     GENERAL_FIELDS(DECLARE)
 
-    uint8_t reserved[62];
+    uint8_t reserved[62] = {};
         // when adding new settings, remember to lower the dimension of the reserved 
         // array by the number of bytes of the new settings added to keep 
         // the overall size the same
@@ -93,7 +94,7 @@ typedef struct TIMEOUT_SETTINGS : SETTINGS
 {
     TIMEOUT_FIELDS(DECLARE)
 
-    uint8_t reserved[63];
+    uint8_t reserved[63] = {};
         // when adding new settings, remember to lower the dimension of the reserved 
         // array by the number of bytes of the new settings added to keep 
         // the overall size the same
@@ -103,13 +104,16 @@ typedef struct JOB_SETTINGS : SETTINGS
 {
     JOBS_FIELDS(DECLARE)
 
-    uint8_t reserved[63];
+    uint8_t reserved[62] = {};
         // when adding new settings, remember to lower the dimension of the reserved 
         // array by the number of bytes of the new settings added to keep 
         // the overall size the same
 } job_settings_t;
 
 #undef DECLARE
+
+// a section with a different size is rejected when loading, which resets all of its settings.
+static_assert(sizeof(general_settings_t) == 76 && sizeof(timeout_settings_t) == 80 && sizeof(job_settings_t) == 76, "The size of a settings section must not change");
 
 #define CHECK_LIMITS(settings_type, member_type, name, value, min_value, max_value, step_size) \
     static_assert((min_value) <= static_cast<uint32_t>(value) && static_cast<uint32_t>(value) <= (max_value) && (step_size) > 0 && (max_value) <= std::numeric_limits<member_type>::max(), "Invalid limits for setting " #name);
