@@ -51,7 +51,7 @@ def release(part, on_master):
     check_tag_is_free(tag)
 
     write_version(version)
-    git("commit", "-m", f"Release {tag[1:]}", "--", "version.h")
+    git("commit", "-m", f"chore(release): {tag[1:]}", "--", "version.h")
     print(f"Committed release {tag[1:]}.")
 
     if on_master:
