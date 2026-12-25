@@ -8,7 +8,7 @@
             "type": "esp-debug",
             "request": "launch",
             "name": "ESP Program",
-            "program": "build\\Bandsaw Controller.ino.elf",
+            "program": "build\\bandsaw-controller.ino.elf",
             "port": "COM3",
             "gdbPath": "C:\\Users\\thort\\AppData\\Local\\Arduino15\\packages\\esp32\\tools\\xtensa-esp-elf-gdb\\16.3_20250913\\bin\\xtensa-esp32-elf-gdb.exe"
         }

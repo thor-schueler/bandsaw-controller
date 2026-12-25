@@ -829,7 +829,7 @@
             ],
             "intelliSenseMode": "gcc-x64",
             "includePath": [
-                "/home/therealthor/Repos/Bandsaw-Controller",
+                "/home/therealthor/Repos/bandsaw-controller",
                 "/home/therealthor/.arduino15/packages/esp32/tools/esp32-libs/3.3.11/qio_qspi/include",
                 "/home/therealthor/.arduino15/packages/esp32/hardware/esp32/3.3.11/cores/esp32",
                 "/home/therealthor/.arduino15/packages/esp32/hardware/esp32/3.3.11/variants/esp32",
