@@ -50,6 +50,38 @@ bool read_config_section(const char* name, T& s)
     return false;
 }
 
+/**
+ * @brief Resets integer settings that are outside of their permitted range to their default value. 
+ * 
+ * @param name - name of the settings section, used for logging
+ * @param s - the settings section to check
+ * @param f - the field definitions for the section
+ * @remarks Only the in-memory settings are corrected. NVS is updated the next time the settings are saved.
+ */
+template<typename T, typename FI>
+void sanitize_section(const char* name, T& s, const FI& f)
+{
+    static_assert(std::is_base_of_v<settings_t, T>, "T must derive from settings_t");
+
+    T defaults;
+    for (const auto& field : f)
+    {
+        uint8_t* ptr = reinterpret_cast<uint8_t*>(&s) + field.offset;
+        uint32_t value = 0;
+        switch(field.type)
+        {
+            case field_type_t::uint8_t: value = *ptr; break;
+            case field_type_t::uint16_t: value = *reinterpret_cast<const uint16_t*>(ptr); break;
+            case field_type_t::uint32_t: value = *reinterpret_cast<const uint32_t*>(ptr); break;
+            default: continue;
+        }
+        if(value >= field.min && value <= field.max) continue;
+
+        Logger.Error_f(F("Stored value %u for %s in settings %s is outside of %u to %u. Using the default."), value, field.name, name, field.min, field.max);
+        memcpy(ptr, reinterpret_cast<const uint8_t*>(&defaults) + field.offset, field.size);
+    }
+}
+
 template<typename T, typename FI>
 void print_section(const char* name, const T& s, const FI& f)
 {
@@ -108,6 +140,10 @@ void Config::load()
     read_config_section("general", general);
     read_config_section("jobs", jobs);
     read_config_section("timeouts", timeouts);
+
+    sanitize_section("general", general, general_fields);
+    sanitize_section("jobs", jobs, jobs_fields);
+    sanitize_section("timeouts", timeouts, timeout_fields);
 }
 
 /**

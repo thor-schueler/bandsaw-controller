@@ -6,6 +6,7 @@
 
 
 #include "Arduino.h"
+#include <limits>
 #include "src/logging/SerialLogger.h"
 
 enum class field_type_t
@@ -24,7 +25,9 @@ typedef struct FIELD_INFO
     size_t size;
     field_type_t type;
     const char* format_string;
-    
+    uint32_t min;           // smallest permitted value (integer types only)
+    uint32_t max;           // largest permitted value (integer types only)
+    uint32_t step;          // amount a single wheel click changes the value (integer types only)
 } field_info_t;
     
 #define FIELD_bool  field_type_t::bool_t
@@ -52,16 +55,25 @@ struct GENERAL_SETTINGS;
 struct TIMEOUT_SETTINGS;
 struct JOB_SETTINGS;
 
-#define DECLARE(settings_type, member_type, name, value) member_type name = value;
+/*
+ * Field definitions: X(settings_type, member_type, name, default, min, max, step)
+ * min, max and step only apply to integer settings. Stored values outside of [min, max] are reset to the
+ * default when loading. Boolean settings ignore the limits and should use 0, 1, 1. 
+ */
+#define DECLARE(settings_type, member_type, name, value, min_value, max_value, step_size) member_type name = value;
 #define GENERAL_FIELDS(X)  \
-    X(GENERAL_SETTINGS, bool, activate_backlight_with_cold_light , true) \ 
-    X(GENERAL_SETTINGS, bool, activate_backlight_with_warm_light, false) 
+    X(GENERAL_SETTINGS, bool, activate_backlight_with_cold_light , true, 0, 1, 1) \
+    X(GENERAL_SETTINGS, bool, activate_backlight_with_warm_light, false, 0, 1, 1) 
 
+/*
+ * task_shutdown_timeout (ms): the homing and cutting tasks can sit in a 1000ms delay before they are able to exit, so 
+ * the minimum needs to stay above that. The maximum bounds how long the UI can block on a task that does not exit.
+ */
 #define TIMEOUT_FIELDS(X) \
-    X(TIMEOUT_SETTINGS, uint16_t, task_shutdown_timeout , 2000) 
+    X(TIMEOUT_SETTINGS, uint16_t, task_shutdown_timeout , 2000, 1500, 10000, 100) 
 
 #define JOBS_FIELDS(X) \
-    X(JOB_SETTINGS, bool, use_task_for_manual_feeding, false) 
+    X(JOB_SETTINGS, bool, use_task_for_manual_feeding, false, 0, 1, 1) 
 
 /**
  * Stores general settings
@@ -99,7 +111,14 @@ typedef struct JOB_SETTINGS : SETTINGS
 
 #undef DECLARE
 
-#define FIELD(settings_type, member_type, name, value) {#name, offsetof(settings_type, name), sizeof(member_type), FIELD_##member_type, FIELD_##member_type##_FORMAT},
+#define CHECK_LIMITS(settings_type, member_type, name, value, min_value, max_value, step_size) \
+    static_assert((min_value) <= static_cast<uint32_t>(value) && static_cast<uint32_t>(value) <= (max_value) && (step_size) > 0 && (max_value) <= std::numeric_limits<member_type>::max(), "Invalid limits for setting " #name);
+GENERAL_FIELDS(CHECK_LIMITS)
+TIMEOUT_FIELDS(CHECK_LIMITS)
+JOBS_FIELDS(CHECK_LIMITS)
+#undef CHECK_LIMITS
+
+#define FIELD(settings_type, member_type, name, value, min_value, max_value, step_size) {#name, offsetof(settings_type, name), sizeof(member_type), FIELD_##member_type, FIELD_##member_type##_FORMAT, min_value, max_value, step_size},
 inline field_info_t general_fields[] =
 {
     GENERAL_FIELDS(FIELD)
