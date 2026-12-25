@@ -166,30 +166,40 @@ TEST_SUITE("alerts")
         CHECK(saw.shows("There are no alerts"));
     }
 
-    // Known issue: the display stays locked, and the firmware waits for itself forever.
-    TEST_CASE("touching beside the buttons of a question does nothing" * doctest::should_fail())
+    TEST_CASE("touching beside the buttons of a question does nothing")
     {
         Saw saw;
         add_alerts(saw, 1);
         saw.tap_alerts();
         saw.tap_line(0);
         REQUIRE(saw.shows_dialog());
-        saw.tap(170, 80);
-        CHECK(saw.shows_dialog());
+        for(const auto& [x, y] : { std::pair(170, 80), std::pair(10, 205), std::pair(176, 205), std::pair(400, 205), std::pair(90, 180), std::pair(90, 240) })
+        {
+            CAPTURE(x);
+            CAPTURE(y);
+            saw.tap(x, y);                      // 176 is between the two buttons
+            CHECK(saw.shows_dialog());
+        }
         saw.tap_cancel();
         CHECK_FALSE(saw.shows_dialog());
+        CHECK(saw.shows("Cannot view settings"));
     }
 
-    // Known issue: this freezes in the same way, as the place that was touched to get the question is beside its buttons.
-    TEST_CASE("a question can be answered after a longer touch opened it" * doctest::should_fail())
+    TEST_CASE("a question can be answered after a longer touch opened it")
     {
         Saw saw;
         add_alerts(saw, 1);
         saw.tap_alerts();
-        saw.tap_line(0, 200);
+        saw.tap_line(0, 2000);
         REQUIRE(saw.shows_dialog());
         saw.tap_cancel();
         CHECK_FALSE(saw.shows_dialog());
+        CHECK(saw.shows("Cannot view settings"));
+
+        saw.tap_line(0, 2000);
+        REQUIRE(saw.shows_dialog());
+        saw.tap_proceed();
+        CHECK(saw.shows("There are no alerts"));
     }
 
     // Known issue: the timer of the first message also removes the second one.
