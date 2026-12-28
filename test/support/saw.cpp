@@ -67,8 +67,8 @@ void Saw::violation(const std::string& text)
 void Saw::update()
 {
     if(is_moving()) _position += (sim.pin(DIR_PIN) ? 1 : -1) * (sim.step_hz / 1000.0);
-    sim.set_pin(LIMIT_1_PIN, _position > 0);
-    sim.set_pin(LIMIT_2_PIN, _position < TRAVEL);
+    sim.set_pin(LIMIT_1_PIN, _position > 0 && !_is_home_held);
+    sim.set_pin(LIMIT_2_PIN, _position < TRAVEL && !_is_feed_held);
 
     _past_limit_ms = is_moving() && (_position < -20 || _position > TRAVEL + 20) ? _past_limit_ms + 1 : 0;
     if(_past_limit_ms > 20) violation("The carriage was driven into its end stop");
@@ -125,6 +125,18 @@ void Saw::set_coolant(Mode mode)
 {
     sim.set_expander(EXT_GPIO_LUBE_ON, mode != Mode::On);
     sim.set_expander(EXT_GPIO_LUBE_AUTO, mode != Mode::Auto);
+}
+
+void Saw::hold_home_switch(bool closed)
+{
+    _is_home_held = closed;
+    sim.set_pin(LIMIT_1_PIN, _position > 0 && !closed);
+}
+
+void Saw::hold_feed_switch(bool closed)
+{
+    _is_feed_held = closed;
+    sim.set_pin(LIMIT_2_PIN, _position < TRAVEL && !closed);
 }
 
 void Saw::set_light(Light light)
