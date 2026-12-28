@@ -1011,6 +1011,8 @@ void Motion::manual_feed_runner(void* args)
             if(_this->_ems_state == EMS_STATE::SHUTDOWN) digitalWrite(EN_PIN, HIGH);    // it was pressed in between
             running = true;
             fractional_steps = 0.0f;
+            dt = 0.0f;                                      // the stepper has not moved yet, so do not count the time before
+            last_us = esp_timer_get_time();                 // the start as steps. That would swallow part of the click or all of it.
             if(_this->_status_flag_callback != nullptr) _this->_status_flag_callback(0, 0x02);
             Logger.Info(F("... Manual feed runner motion started"));
         }
@@ -1055,7 +1057,8 @@ void Motion::manual_feed_runner(void* args)
                 {
                     _this->request_task_stop(_this->_manual_speed_task, _this->_speed_monitor_stop_requested, "manualSpeedMonitor");
                 }
-                _this->_step_balance.store(0);
+                if(abs(balance) < DEAD_BAND) _this->_step_balance.fetch_sub(balance);   // keeps a click that has just come in
+                else _this->_step_balance.store(0);
                 balance = 0;
                 fractional_steps = 0.0f;
                 running = false;
