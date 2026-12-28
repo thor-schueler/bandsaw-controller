@@ -71,6 +71,9 @@ public:
     // timers
     SimulatedTimer* create_timer(void (*callback)(void*), void* arg);
 
+    // how often the firmware has restarted the ESP32. The simulation does not start again, it only ends the task.
+    int restarts = 0;
+
     // step pulses for the feed motor
     uint32_t step_hz = 0;
     bool is_stepping = false;

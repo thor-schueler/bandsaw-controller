@@ -404,6 +404,9 @@ need to save them.
 | --- | --- | --- |
 | ![General](docs/images/settings-general.png) | ![Jobs](docs/images/settings-jobs.png) | ![Timeouts](docs/images/settings-timeouts.png) |
 
+**Restart Controller** in the General section restarts the ESP32 after a confirmation, without
+unplugging anything. Use it to see the startup lines in the serial log, which stays connected.
+
 Touch a check box to change it. For a number, touch it and turn the handwheel. Each click changes it by
 one step, and it stops at its limits. If a stored value is not valid when the controller starts,
 the default is used and the serial log shows an error until you save the settings.

@@ -15,6 +15,11 @@ HardwareSerial Serial(0);
 TwoWire Wire;
 SimulatedDriver driver;
 
+void EspClass::restart()
+{
+    sim.restarts++;
+    sim.end_task();
+}
 size_t getArduinoLoopTaskStackSize() { return 3052; }
 
 #pragma region pins and time
