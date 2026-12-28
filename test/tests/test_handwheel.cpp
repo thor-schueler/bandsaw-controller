@@ -44,6 +44,23 @@ TEST_SUITE("handwheel")
         CHECK(sim.step_hz <= 2000);
     }
 
+    TEST_CASE("a click right after the carriage has stopped moves it as far as any other click")
+    {
+        Saw saw({ .position = 3000 });
+        for(int pause_ms : { 0, 5, 20, 60, 200 })
+        {
+            CAPTURE(pause_ms);
+            saw.turn_wheel(10, 30);
+            REQUIRE(saw.run_until([&] { return !saw.is_motor_on(); }, 6000));
+            saw.run_ms(pause_ms);
+            const double start = saw.position();
+            saw.turn_wheel(1, 30);
+            saw.run_ms(3000);
+            CHECK(saw.position() - start > 75);
+            CHECK(saw.position() - start < 105);
+        }
+    }
+
     TEST_CASE("turning back stops the carriage before it reverses")
     {
         Saw saw;
