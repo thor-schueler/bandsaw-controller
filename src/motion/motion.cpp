@@ -996,6 +996,15 @@ void Motion::manual_feed_runner(void* args)
         if(balance > DEAD_BAND) desired_direction = true;
         if(balance < -DEAD_BAND) desired_direction = false;
 
+        //
+        // Discard turns against a closed limit switch. Otherwise the carriage would make them once the switch opens.
+        //
+        if(!running && abs(balance) > DEAD_BAND && !_this->can_feed(desired_direction))
+        {
+            _this->_step_balance.fetch_sub(balance);
+            balance = 0;
+        }
+
         // 
         // Start motion
         //

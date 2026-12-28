@@ -97,6 +97,45 @@ TEST_SUITE("handwheel")
         CHECK_FALSE(saw.is_motor_on());
     }
 
+    TEST_CASE("turns against a closed limit switch are discarded")
+    {
+        Saw saw;
+        for(int direction : { 1, -1 })
+        {
+            CAPTURE(direction);
+            const auto hold = [&](bool closed) { if(direction > 0) saw.hold_feed_switch(closed); else saw.hold_home_switch(closed); };
+            saw.turn_wheel(20 * direction, 50);
+            REQUIRE(saw.is_moving());
+            hold(true);
+            saw.run_ms(20);
+            CHECK_FALSE(saw.is_motor_on());
+            const double position = saw.position();
+            saw.turn_wheel(20 * direction, 50);
+            saw.run_ms(200);
+            hold(false);
+            saw.run_ms(3000);
+            CHECK(saw.position() == position);
+            CHECK_FALSE(saw.is_motor_on());
+
+            saw.turn_wheel(5 * direction);      // and it works again
+            saw.run_ms(2000);
+            CHECK((saw.position() - position) * direction > 300);
+        }
+    }
+
+    TEST_CASE("the first click back moves the carriage away from a closed limit switch")
+    {
+        Saw saw;
+        saw.turn_wheel(10, 50);
+        saw.hold_feed_switch(true);
+        saw.turn_wheel(10, 50);
+        saw.run_ms(200);
+        const double position = saw.position();
+        saw.turn_wheel(-1);
+        saw.run_ms(3000);
+        CHECK(position - saw.position() > 75);
+    }
+
     TEST_CASE("the screen shows the speed and goes back to 0")
     {
         Saw saw;
@@ -146,8 +185,7 @@ TEST_SUITE("handwheel")
         CHECK(saw.position() > 10000);
     }
 
-    // Known issue: clicks against a closed limit are kept and take over the next feed.
-    TEST_CASE("clicks against a limit do not disturb homing later" * doctest::should_fail())
+    TEST_CASE("clicks against a limit do not disturb homing later")
     {
         Saw saw({ .position = Saw::TRAVEL });
         saw.turn_wheel(30);
