@@ -420,7 +420,9 @@ the default is used and the serial log shows an error until you save the setting
 | Cannot view settings (or alerts) while ... | Finish or stop the current operation first |
 | Red screen at all times | The emergency stop input P15 is low. Check the contact and the pull-up. |
 | Buttons do nothing | Check the expander's address (`0x20`), SDA, SCL and interrupt wiring |
-| The feed rate is shown but the motor does not move | Check the driver's enable, step and power wiring. The firmware does not check whether the driver responds. |
+| The feed rate is shown but the motor does not move | Check the driver's enable, step and power wiring. |
+| The motor moves much too slowly, and the log says "TMC2209 does not accept its configuration" | The driver does not answer. Check its power and the UART wiring. |
+| The log says "TMC2209 has lost its configuration" | The driver was without power while the ESP32 kept running, for example from USB. The firmware sets it up again before the next movement. |
 | The board does not start or flash | Check what is connected to GPIO 0, 2, 5, 12 and 15 |
 
 The serial log runs at 115200 baud and records each action. It also prints free memory and task stack

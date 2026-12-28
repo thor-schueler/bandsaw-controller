@@ -71,7 +71,7 @@
 
 // load logging, switched on and off by the log_feed_load setting
 #define LOG_DRIVER_MODE_SAMPLES 40      // log the driver mode every 40 samples, about every 2 seconds
-#define MOTION_RUNNER_STACK 3072        // homing and cutting tasks, includes headroom for the load logging
+#define MOTION_RUNNER_STACK 3072        // homing, cutting and manual feed tasks, includes headroom for the load logging and for talking to the driver
 
 
 enum class BLADE_STATE : bool {
@@ -423,6 +423,16 @@ class Motion
          * @param when - label for the log line, for example "feed" or "home"
          */
         void log_driver_mode(const char* when);
+
+        /**
+         * @brief Writes the complete basic configuration to the TMC2209.
+         */
+        void configure_driver();
+
+        /**
+         * @brief Checks before a movement if the TMC2209 still has its configuration, and writes it again if not.
+         */
+        void ensure_driver_configured();
 
         HardwareSerial* _tmc_serial = nullptr;
         TMC2209Stepper* _tmc_driver = nullptr;
