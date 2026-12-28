@@ -506,8 +506,9 @@ simulation. They have not been confirmed on the machine.
 **Affects automatic stops**
 
 - **Turning air or coolant from Auto to Off during a cut can leave it on.**
-- **Leftover handwheel movement can take over a feed or homing.** Clicks made against a closed limit
-  are kept. The carriage can then reverse or stop while the blade keeps running.
+- **Leftover handwheel movement can take over a feed or homing.** This happens when you press Feed or
+  Home while the carriage still moves from the handwheel. It can then reverse or stop while the blade
+  keeps running. Let the carriage come to rest first.
 - **Electrical noise can hide a limit switch.** After any edge on either switch, the firmware ignores
   both for 250 ms and does not check them again. The carriage can then drive into its end stop.
 - **A stall does not stop the feed.** It only changes the label on the screen.
