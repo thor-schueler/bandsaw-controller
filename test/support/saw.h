@@ -58,6 +58,8 @@ public:
     void set_air(Mode mode);
     void set_coolant(Mode mode);
     void set_light(Light light);
+    void hold_home_switch(bool closed);                 // by hand, wherever the carriage is
+    void hold_feed_switch(bool closed);
     void turn_wheel(int clicks, int ms_per_click = 100);    // positive is towards the blade
     void tap(int x, int y, int ms = 100);
     void tap(Button button, int ms = 100);
@@ -105,5 +107,7 @@ private:
     int _past_limit_ms = 0;
     int _blade_at_limit_ms = 0;
     int _wheel = 0;
+    bool _is_home_held = false;
+    bool _is_feed_held = false;
     std::vector<std::string> _violations;
 };

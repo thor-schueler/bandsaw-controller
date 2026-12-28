@@ -3,6 +3,23 @@
 
 #include "support/saw.h"
 
+/**
+ * @brief With the feed limit switch open, the blade can be started. Closing the switch still stops it.
+ */
+static void check_blade_follows_feed_limit(Saw& saw)
+{
+    saw.run_ms(1000);
+    saw.press(Button::Start);
+    saw.run_ms(800);
+    CHECK(saw.is_blade_on());
+    saw.hold_feed_switch(true);
+    saw.run_ms(50);
+    CHECK_FALSE(saw.is_blade_on());
+    saw.press(Button::Start);
+    saw.run_ms(800);
+    CHECK_FALSE(saw.is_blade_on());
+}
+
 TEST_SUITE("blade")
 {
     TEST_CASE("the start button switches the blade on and off")
@@ -85,6 +102,27 @@ TEST_SUITE("blade")
         saw.press(Button::Start);
         saw.run_ms(800);
         CHECK(saw.is_blade_on());
+    }
+
+    // the firmware ignores all edges of the limit switches for 250 ms after one of them
+    TEST_CASE("the blade can be started after a short press of the feed limit switch")
+    {
+        Saw saw;
+        saw.hold_feed_switch(true);
+        saw.run_ms(100);
+        saw.hold_feed_switch(false);
+        check_blade_follows_feed_limit(saw);
+    }
+
+    TEST_CASE("the blade can be started after a long press of the feed limit switch")
+    {
+        Saw saw;
+        saw.hold_feed_switch(true);
+        saw.run_ms(3000);
+        saw.hold_home_switch(true);         // any edge just before the release hides it
+        saw.hold_home_switch(false);
+        saw.hold_feed_switch(false);
+        check_blade_follows_feed_limit(saw);
     }
 
     TEST_CASE("the blade does not start while homing")

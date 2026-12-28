@@ -261,9 +261,10 @@ bool Motion::is_blade_allowed_to_run()
     if(this->_state == MOTION_STATE::HOMING) return false;
     if(this->_state == MOTION_STATE::LOCKED) return false;
     if(this->_state == MOTION_STATE::SHUTDOWN) return false;
-    if(this->_feed_limit) return false;
     if(this->_blade_stop_requested) return false;
     if(!digitalRead(LIMIT_2_PIN)) return false;
+        // this reads the feed limit switch and disallows the blade
+        // to run once the feed limit is reached.
     return true;
 }
 
