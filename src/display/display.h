@@ -924,6 +924,16 @@ public:
     void process_settings_screen_touch(uint16_t x, uint16_t y);
 
     /**
+     * @brief Asks whether to restart the controller, and does so, if the restart button was touched. 
+     * 
+     * @return true - if the user was asked and does not want to restart. The finger can still be on the dialog. 
+     * @return false - if the restart button was not touched
+     * @remarks Call this once the touch has ended. The dialog opens on top of the restart button, so otherwise
+     * the same touch would answer it as well. 
+     */
+    bool process_restart_request();
+
+    /**
      * @brief Draws the settings controls for a certain settings section
      * @param value - settings enumeration. Must derive from settings_t
      * @param fields - the fields enumeration for the settings enumeration
@@ -964,6 +974,7 @@ public:
     std::atomic<bool> _has_alerts {false};
     std::atomic<bool> _has_toasts {false};
     std::atomic<bool> _suspend_cutting_chart {false};
+    std::atomic<bool> _restart_requested {false};
     volatile bool _use_manual_feed_smoothing = false;
 
     volatile uint16_t _status = 0x0000;

@@ -565,6 +565,8 @@ void Display::touch_runner(void* args)
         {
             if(digitalRead(TOUCH_IRQ_PIN) == HIGH)
             {
+                if(_this->process_restart_request()) continue;
+                        // wait until the touch on the dialog has ended, too. 
                 auto& in = Inputs::get_inputs(_this->_screen);
                 shouldProcess = true;
                 if(sprite_index != UINT8_MAX)

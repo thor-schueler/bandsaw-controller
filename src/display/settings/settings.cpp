@@ -6,6 +6,7 @@
 #include "src/display/control/control.h"
 #include "src/display/checkbox/checkbox.h"
 #include "src/display/number/number.h"
+#include "src/display/push_button/push_button.h"
 #include "src/inputs/inputs.h"
 #include "src/config/config.h"
 #include "src/display/dialog/dialog.h"
@@ -264,6 +265,18 @@ void Display::draw_settings(const settings_t& value, const field_info_t* fields,
         }
     }
 
+    if(__current_screen == SETTING_SCREENS::GENERAL)
+    {
+        // not a setting, so it has no field. 
+        IBase*& button = __controls[fields_size];
+        if(button == nullptr)
+        {
+            button = new PushButton("restart", "Restart Controller");
+            button->on_change = [this](IBase*) { this->_restart_requested.store(true); };
+        }
+        button->show(*__s, 0, y, HOMING_W);
+    }
+
     if(xSemaphoreTake(this->_display_mutex, portMAX_DELAY) == pdTRUE)
     { 
         __s->pushSprite(SETTINGS_X, SETTINGS_Y);
@@ -365,6 +378,41 @@ void Display::process_settings_screen_touch(uint16_t x, uint16_t y)
     this->_settings_status &= 0x0F;     // retain the lower 4 bits. Upper 4 bits are control messages
     __focus_control = nullptr;
     for(auto c : __controls) if(c != nullptr) c->process_touch(x-SETTINGS_X, y-SETTINGS_Y);  
+}
+
+/**
+ * @brief Asks whether to restart the controller, and does so, if the restart button was touched. 
+ * 
+ * @return true - if the user was asked and does not want to restart. The finger can still be on the dialog. 
+ * @return false - if the restart button was not touched
+ * @remarks Call this once the touch has ended. The dialog opens on top of the restart button, so otherwise
+ * the same touch would answer it as well. 
+ */
+bool Display::process_restart_request()
+{
+    if(!this->_restart_requested.exchange(false) || this->_screen != SCREENS::SETTINGS) return false;
+
+    Dialog d(this);
+    bool diag_res = false;
+    if (xSemaphoreTake(this->_display_mutex, portMAX_DELAY) == pdTRUE)
+    {
+        // same as for the other dialogs: nothing else can use the display while it is open. 
+        diag_res = d.show(__needs_saving ? "Discard changes and restart?" : "Restart the controller?");
+        xSemaphoreGive(this->_display_mutex);
+    }
+    if(diag_res)
+    {
+        Logger.Info(F("Restarting the controller as requested in the settings."));
+        Serial.flush();
+        ESP.restart();
+    }
+
+    if(this->_screen == SCREENS::SETTINGS)      // the emergency stop could have been pressed in the meantime.
+    {
+        this->toggle_settings(true);
+        this->draw_settings_detail(3, "");
+    }
+    return true;
 }
 
 /**

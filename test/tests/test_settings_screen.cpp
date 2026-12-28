@@ -13,6 +13,7 @@ static void tap_second(Saw& saw) { saw.tap(150, 165); }
 static void tap_defaults(Saw& saw) { saw.tap_line(0); }
 static void tap_save(Saw& saw) { saw.tap_line(1); }
 static void tap_return(Saw& saw) { saw.tap_line(2); }
+static void tap_restart(Saw& saw, int ms = 100) { saw.tap(150, 215, ms); }
 static bool is_on_main_screen(Saw& saw) { return saw.shows("Move the carriage using the wheel"); }
 
 TEST_SUITE("settings screen")
@@ -212,6 +213,81 @@ TEST_SUITE("settings screen")
         saw.press(Button::Start);
         saw.run_ms(800);
         CHECK(saw.is_blade_on());
+    }
+
+    TEST_CASE("the controller restarts after a confirmation")
+    {
+        Saw saw;
+        open_general(saw);
+        CHECK(saw.shows("Restart Controller"));
+        tap_restart(saw);
+        saw.run_ms(200);
+        CHECK(saw.shows_dialog());
+        CHECK(saw.shows("Restart the"));
+        CHECK(sim.restarts == 0);
+        saw.tap_proceed();
+        saw.run_ms(200);
+        CHECK(sim.restarts == 1);
+        CHECK(sim.flash_writes == 0);
+        CHECK(saw.has_logged("Restarting the controller"));
+    }
+
+    TEST_CASE("cancel leads back to the general settings and keeps the changes")
+    {
+        Saw saw;
+        open_general(saw);
+        tap_first(saw);
+        tap_restart(saw);
+        saw.run_ms(200);
+        CHECK(saw.shows("Discard changes and"));
+        saw.tap_cancel();
+        saw.run_ms(500);
+        CHECK_FALSE(saw.shows_dialog());
+        CHECK(saw.shows("Restart Controller"));
+        CHECK(sim.restarts == 0);
+        tap_save(saw);
+        CHECK_FALSE(stored_settings<general_settings_t>("general").activate_backlight_with_cold_light);
+        tap_return(saw);
+        tap_return(saw);
+        saw.run_ms(500);
+        CHECK(is_on_main_screen(saw));
+    }
+
+    TEST_CASE("a long touch on restart does not answer the confirmation")
+    {
+        Saw saw;
+        open_general(saw);
+        saw.tap(100, 215, 1500);                // Proceed appears at the same place
+        saw.run_ms(300);
+        CHECK(sim.restarts == 0);
+        CHECK(saw.shows_dialog());
+    }
+
+    TEST_CASE("an emergency stop while the restart is confirmed stays on the display")
+    {
+        Saw saw;
+        open_general(saw);
+        tap_restart(saw);
+        saw.run_ms(200);
+        saw.set_emergency_stop(true);
+        saw.run_ms(500);
+        saw.tap_cancel();
+        saw.run_ms(500);
+        CHECK(sim.restarts == 0);
+        CHECK(saw.shows_emergency());
+    }
+
+    TEST_CASE("only the general settings have the restart button")
+    {
+        Saw saw;
+        open_jobs(saw);
+        CHECK_FALSE(saw.shows("Restart Controller"));
+        tap_restart(saw);
+        tap_return(saw);
+        open_timeouts(saw);
+        tap_restart(saw);
+        saw.run_ms(200);
+        CHECK_FALSE(saw.shows_dialog());
     }
 
     // Known issue: the switches still draw their buttons, at a place that belongs to something else.
