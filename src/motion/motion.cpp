@@ -80,6 +80,49 @@ void Motion::log_driver_mode(const char* when)
 }
 
 /**
+ * @brief Writes the complete basic configuration to the TMC2209.
+ * 
+ * @remarks The driver forgets all of it when it loses its power, while the ESP32 can keep running from USB. Without it
+ * the driver takes a different number of microsteps, by default 256 instead of 4, and uses a different current.
+ */
+void Motion::configure_driver()
+{
+    this->_tmc_driver->begin();
+    this->_tmc_driver->toff(4);
+    this->_tmc_driver->blank_time(24);
+    this->_tmc_driver->rms_current(MOTOR_CURRENT);      // Maximum Stepper current
+    this->_tmc_driver->microsteps(MOTOR_MICROSTEPS);    // Microsteps per step
+    this->_tmc_driver->intpol(true);
+
+    //
+    // StallGuard configuration
+    //
+    this->_tmc_driver->en_spreadCycle(false);           // StallGuard ONLY works in SpreadCycle
+    this->_tmc_driver->pwm_autoscale(true);             // Enable Stealthchop
+    this->_tmc_driver->TCOOLTHRS(0);                    // Stallguard disabled at this time
+    this->_tmc_driver->SGTHRS(0);                       // Stallguard disabled at this time
+    this->_tmc_driver->irun(31);                        // Running current ratio, 31 = 100%
+    this->_tmc_driver->ihold(31);                       // Holding current ratio, 31 = 100%
+
+    this->_tmc_driver->GSTAT(0b111);                    // clears the reset flag, so that it shows the next loss of power
+}
+
+/**
+ * @brief Checks before a movement if the TMC2209 still has its configuration, and writes it again if not. 
+ * 
+ * @remarks Call this only while the stepper is disabled. It takes about 5ms if the configuration is still there.
+ */
+void Motion::ensure_driver_configured()
+{
+    if(!(this->_tmc_driver->GSTAT() & 0x01) && !this->_tmc_driver->CRCerror) return;
+
+    Logger.Info(F("... TMC2209 has lost its configuration or does not answer. Configuring it again."));
+    this->configure_driver();
+    if((this->_tmc_driver->GSTAT() & 0x01) || this->_tmc_driver->CRCerror)
+        Logger.Error(F("TMC2209 does not accept its configuration. The feed speed will be wrong."));
+}
+
+/**
  * @brief Initializes key objects and structures and starts the execution
  * 
  */
@@ -137,28 +180,13 @@ void Motion::begin()
 
     // Task Registration
     Logger.Info(F("...   Starting motion management tasks."));
-    xTaskCreatePinnedToCore(manual_feed_runner, "manualFeedRunner", 2048, this, 1, &_manual_feed_task, 1);
+    xTaskCreatePinnedToCore(manual_feed_runner, "manualFeedRunner", MOTION_RUNNER_STACK, this, 1, &_manual_feed_task, 1);
     xTaskCreatePinnedToCore(blade_safety_monitor, "bladeSafetyMonitor", 2048, this, 5, &_blade_safety_task, 1);
 
     // Start driver serial
     Logger.Info(F("...   Starting TMC2209 driver."));
     this->_tmc_serial->begin(115200, SERIAL_8N1, TMC_UART_RX, TMC_UART_TX);
-    this->_tmc_driver->begin();
-    this->_tmc_driver->toff(4);
-    this->_tmc_driver->blank_time(24);
-    this->_tmc_driver->rms_current(MOTOR_CURRENT);      // Maximum Stepper current
-    this->_tmc_driver->microsteps(MOTOR_MICROSTEPS);    // Microsteps per step
-    this->_tmc_driver->intpol(true);
-
-    //
-    // StallGuard configuration
-    //
-    this->_tmc_driver->en_spreadCycle(false);           // StallGuard ONLY works in SpreadCycle
-    this->_tmc_driver->pwm_autoscale(true);             // Enable Stealthchop
-    this->_tmc_driver->TCOOLTHRS(0);                    // Stallguard disabled at this time
-    this->_tmc_driver->SGTHRS(0);                       // Stallguard disabled at this time
-    this->_tmc_driver->irun(31);                        // Running current ratio, 31 = 100%
-    this->_tmc_driver->ihold(31);                       // Holding current ratio, 31 = 100%
+    this->configure_driver();
 
     Logger.Info(F("...   TMC2209 initialized with StallGuard."));
     Logger.Info_f(F("...   PWM freq: %u"), ledc_get_freq(LEDC_HIGH_SPEED_MODE, LEDC_TIMER_0));
@@ -660,6 +688,7 @@ void Motion::homing_runner(void * args)
 
     Logger.Info(F("... Starting homing task"));
     _this->_state = MOTION_STATE::HOMING;
+    _this->ensure_driver_configured();
     _this->_frequency = FREQUENCY_HOME_START;
 
     esp_err_t r = ledc_channel_config(&_channel_config);
@@ -764,6 +793,8 @@ void Motion::cutting_runner(void * args)
 
     Logger.Info(F("... Starting feeding and cutting task"));
     _this->_state = MOTION_STATE::FEEDING;
+
+    _this->ensure_driver_configured();
 
     // configure TMC2209 for stall guard. This means we need to run at lower speed, but that is fine :)
     _this->_tmc_driver->en_spreadCycle(true);               // StallGuard ONLY works in SpreadCycle
@@ -971,6 +1002,7 @@ void Motion::manual_feed_runner(void* args)
         if(!running && _this->_ems_state != EMS_STATE::SHUTDOWN && abs(balance) > DEAD_BAND && _this->can_feed(desired_direction))
         {
             if(_this->_should_use_task_for_manual_speed && _this->_manual_speed_task == NULL) xTaskCreate(manual_speed_monitor, "manualSpeedMonitor", 2048, _this, 1, &_this->_manual_speed_task);
+            if(_this->_state == MOTION_STATE::IDLE) _this->ensure_driver_configured();      // homing and cutting check it on their own
             digitalWrite(DIR_PIN, desired_direction);
             direction = desired_direction;
             ledc_set_freq(LEDC_HIGH_SPEED_MODE, LEDC_TIMER_0, _this->_manual_frequency.load());

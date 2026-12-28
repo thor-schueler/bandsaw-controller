@@ -61,6 +61,7 @@ add_executable(firmware_tests
   tests/test_homing.cpp
   tests/test_cutting.cpp
   tests/test_handwheel.cpp
+  tests/test_motor_driver.cpp
   tests/test_emergency_stop.cpp
   tests/test_air_coolant_lights.cpp
   tests/test_alerts.cpp

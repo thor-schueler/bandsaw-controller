@@ -66,7 +66,7 @@ void Saw::violation(const std::string& text)
 
 void Saw::update()
 {
-    if(is_moving()) _position += (sim.pin(DIR_PIN) ? 1 : -1) * (sim.step_hz / 1000.0);
+    if(is_moving()) _position += (sim.pin(DIR_PIN) ? 1 : -1) * (sim.step_hz / 1000.0) * MOTOR_MICROSTEPS / driver.actual_microsteps();
     sim.set_pin(LIMIT_1_PIN, _position > 0 && !_is_home_held);
     sim.set_pin(LIMIT_2_PIN, _position < TRAVEL && !_is_feed_held);
 
