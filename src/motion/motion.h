@@ -29,6 +29,7 @@
 #define DRIVER_ADDR   0b00
 #define LIMIT_1_PIN 33
 #define LIMIT_2_PIN 35
+#define LIMIT_CONFIRM_US 20             // a limit switch must read closed twice, this far apart
 
 #define SOLENOID_A_PIN 12
 #define SOLENOID_B_PIN 14
@@ -358,6 +359,14 @@ class Motion
          * be cast to Motion*
          */        
         static void IRAM_ATTR limit_isr(void * arg);
+
+        /**
+         * @brief Checks if a limit switch is closed. Can be called from an interrupt.
+         * @param pin - LIMIT_1_PIN for home, LIMIT_2_PIN for the feed limit. Both are active low.
+         * 
+         * @remarks Reads twice, so that a spike of a few microseconds does not count as closed. 
+         */
+        static bool IRAM_ATTR is_limit_closed(uint8_t pin);
 
         /**
          * @brief Task function performing the homing to of the feed carriage

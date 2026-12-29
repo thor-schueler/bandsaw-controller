@@ -97,6 +97,30 @@ TEST_SUITE("cutting")
         CHECK_FALSE(saw.is_motor_on());
     }
 
+    TEST_CASE("electrical noise just before the feed limit does not hide it")
+    {
+        Saw saw({ .position = Saw::TRAVEL - 1000 });
+        REQUIRE(start_cut(saw));
+        REQUIRE(saw.run_until([&] { return saw.position() > Saw::TRAVEL - 50; }));
+        sim.set_pin(33, LOW);                   // the home switch
+        sim.set_pin(33, HIGH);
+        saw.run_ms(1000);
+        CHECK_FALSE(saw.is_motor_on());
+        CHECK_FALSE(saw.is_blade_on());
+        CHECK(saw.position() < Saw::TRAVEL + 5);
+    }
+
+    TEST_CASE("the feed and the blade stop at the feed limit even if its interrupt is lost")
+    {
+        Saw saw({ .position = Saw::TRAVEL - 1000 });
+        REQUIRE(start_cut(saw));
+        sim.enable_interrupt(35, false);
+        REQUIRE(saw.run_until([&] { return !saw.is_motor_on(); }));
+        saw.run_ms(50);
+        CHECK_FALSE(saw.is_blade_on());
+        CHECK(saw.position() < Saw::TRAVEL + 40);
+    }
+
     TEST_CASE("a finished cut stays on the screen until feed is pressed")
     {
         Saw saw({ .position = Saw::TRAVEL - 1000 });

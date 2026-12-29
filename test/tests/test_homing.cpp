@@ -121,8 +121,7 @@ TEST_SUITE("homing")
         CHECK(saw.position() <= 0);
     }
 
-    // Known issue: both switches are ignored for 250 ms after any edge, and not looked at again.
-    TEST_CASE("electrical noise just before the home switch does not hide it" * doctest::should_fail())
+    TEST_CASE("electrical noise just before the home switch does not hide it")
     {
         Saw saw({ .position = 5000 });
         REQUIRE(start_homing(saw));
@@ -131,6 +130,31 @@ TEST_SUITE("homing")
         sim.set_pin(35, HIGH);
         saw.run_ms(3000);
         CHECK_FALSE(saw.is_motor_on());
+    }
+
+    TEST_CASE("homing stops at the home switch even if its interrupt is lost")
+    {
+        Saw saw({ .position = 5000 });
+        REQUIRE(start_homing(saw));
+        sim.enable_interrupt(33, false);
+        CHECK(saw.run_until([&] { return !saw.is_motor_on(); }, 10000));
+        CHECK(saw.position() <= 0);
+        saw.run_ms(2000);
+        CHECK(saw.has_logged("Homing successful"));
+    }
+
+    TEST_CASE("homing ends if the home switch opens again right after it has stopped the motor")
+    {
+        Saw saw({ .position = 5000 });
+        REQUIRE(start_homing(saw));
+        saw.run_ms(500);
+        saw.hold_home_switch(true);
+        saw.hold_home_switch(false);
+        CHECK_FALSE(saw.is_motor_on());
+        saw.run_ms(2000);
+        CHECK(saw.shows(Button::Home, Tab::Off));
+        CHECK(start_homing(saw));                   // the next run starts normally
+        CHECK(saw.run_until([&] { return saw.position() <= 0; }));
     }
 
     TEST_CASE("the log only has the driver mode if the setting is on")

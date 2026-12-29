@@ -46,7 +46,7 @@ add_library(firmware OBJECT
   ${CMAKE_BINARY_DIR}/libraries/PCF8575.cpp)
 target_include_directories(firmware PUBLIC fakes ${CMAKE_CURRENT_SOURCE_DIR})
 target_include_directories(firmware SYSTEM PUBLIC ${CMAKE_BINARY_DIR}/libraries ${CMAKE_BINARY_DIR}/generated ${FIRMWARE_DIR})
-target_compile_options(firmware PRIVATE -w)     # the Arduino build shows the warnings
+target_compile_options(firmware PRIVATE -w -UNDEBUG)    # the Arduino build shows the warnings. Keep assert() on, like on the ESP32.
 # On a PC, a program already has something called _start.
 set_source_files_properties(${FIRMWARE_DIR}/src/display/alerts/alerts.cpp PROPERTIES COMPILE_DEFINITIONS _start=alerts_start)
 
