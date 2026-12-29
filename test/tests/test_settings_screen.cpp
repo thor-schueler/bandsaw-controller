@@ -111,6 +111,38 @@ TEST_SUITE("settings screen")
         CHECK_FALSE(stored_settings<general_settings_t>("general").activate_backlight_with_cold_light);
     }
 
+    TEST_CASE("a changed number can be discarded")
+    {
+        Saw saw;
+        open_timeouts(saw);
+        tap_first(saw);
+        saw.turn_wheel(3);
+        REQUIRE(saw.shows("2300"));
+        tap_return(saw);
+        tap_return(saw);
+        saw.run_ms(300);
+        REQUIRE(saw.shows_dialog());            // was missing on the saw, and the screen did not react any more
+        saw.tap_proceed();
+        saw.run_ms(500);
+        CHECK(is_on_main_screen(saw));
+        CHECK(sim.flash_writes == 0);
+    }
+
+    TEST_CASE("the screen does not wait for an answer if there is no memory for the question")
+    {
+        Saw saw;
+        open_general(saw);
+        tap_first(saw);
+        tap_return(saw);
+        sim.free_heap_blocks = {};
+        tap_return(saw);
+        saw.run_ms(300);
+        CHECK_FALSE(saw.shows_dialog());
+        CHECK(saw.has_logged("Not enough memory"));
+        tap_save(saw);                          // still works
+        CHECK(sim.flash_writes > 0);
+    }
+
     TEST_CASE("discarded changes are gone")
     {
         Saw saw;
@@ -244,6 +276,7 @@ TEST_SUITE("settings screen")
         saw.run_ms(500);
         CHECK_FALSE(saw.shows_dialog());
         CHECK(saw.shows("Restart Controller"));
+        CHECK(saw.shows(settings_controls, 353, 58, 127, 143));
         CHECK(sim.restarts == 0);
         tap_save(saw);
         CHECK_FALSE(stored_settings<general_settings_t>("general").activate_backlight_with_cold_light);

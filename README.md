@@ -524,7 +524,6 @@ simulation. They have not been confirmed on the machine.
 - A message can disappear early if another one was shown within the last few seconds.
 - In rare cases, turning the handwheel restarts the controller. It happens when the click comes exactly
   54.614 seconds after the last one.
-- With 6, 12 or 18 alerts, the page count is one too high.
 - **Defaults** does not update the numbers and check boxes of an open section.
 - Moving a switch while the settings are open draws its button over them.
 - The speed changes with the handwheel after a cut has finished, although nothing moves.

@@ -68,23 +68,17 @@ void Display::toggle_settings(bool force_on)
     
     if(this->_screen != SCREENS::SETTINGS || (this->_screen == SCREENS::SETTINGS && __current_screen != SETTING_SCREENS::INVALID) || force_on == true)
     {
-        LGFX_Sprite controls(this);
         _screen = SCREENS::SETTINGS;
         this->pause_tasks();
         vTaskDelay(pdMS_TO_TICKS(100));
         this->draw_canvas();
         this->set_workarea_title(settings_title, settings_title_size, "");
         this->draw_settings_canvas();
-        controls.setColorDepth(16);
-        controls.createSprite(127, 143);
-        controls.fillSprite(TFT_BLACK);
-        controls.pushImage(0, 0, 127, 143, (lgfx::rgb565_t*)settings_controls);
         if (xSemaphoreTake(this->_display_mutex, portMAX_DELAY) == pdTRUE)
         { 
-            controls.pushSprite(353, 58);
+            this->pushImage(353, 58, 127, 143, (lgfx::rgb565_t*)settings_controls);
             xSemaphoreGive(this->_display_mutex);
         }
-        controls.deleteSprite();
 
         if(__current_screen == SETTING_SCREENS::INVALID && !__needs_saving)
         {

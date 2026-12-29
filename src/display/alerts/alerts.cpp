@@ -170,23 +170,17 @@ void Display::toggle_alerts()
     
     if(_screen != SCREENS::ALERTS)
     {
-        LGFX_Sprite controls(this);
         _has_alerts = false;
         _screen = SCREENS::ALERTS;
         this->pause_tasks();
         vTaskDelay(pdMS_TO_TICKS(100));
         this->draw_canvas();
         this->set_workarea_title(alerts_title, alerts_title_size, "");
-        controls.setColorDepth(16);
-        controls.createSprite(127, 143);
-        controls.fillSprite(TFT_BLACK);
-        controls.pushImage(0, 0, 127, 143, (lgfx::rgb565_t*)alerts_controls);
         if (xSemaphoreTake(this->_display_mutex, portMAX_DELAY) == pdTRUE)
         { 
-            controls.pushSprite(353, 58);
+            this->pushImage(353, 58, 127, 143, (lgfx::rgb565_t*)alerts_controls);
             xSemaphoreGive(this->_display_mutex);
         }
-        controls.deleteSprite();
         _start = 0;
         _index = 0;
         this->write_alerts(_start, ALERTS_PAGE_SIZE, _index);
@@ -206,7 +200,6 @@ void Display::clear_alerts()
 {
     if(_count > 0)
     {
-        LGFX_Sprite controls(this);
         Dialog d(this);
         if (xSemaphoreTake(this->_display_mutex, portMAX_DELAY) == pdTRUE)
         { 
@@ -225,16 +218,11 @@ void Display::clear_alerts()
         }
         this->draw_canvas();
         this->set_workarea_title(alerts_title, alerts_title_size, "");
-        controls.setColorDepth(16);
-        controls.createSprite(127, 143);
-        controls.fillSprite(TFT_BLACK);
-        controls.pushImage(0, 0, 127, 143, (lgfx::rgb565_t*)alerts_controls);
         if (xSemaphoreTake(this->_display_mutex, portMAX_DELAY) == pdTRUE)
         { 
-            controls.pushSprite(353, 58);
+            this->pushImage(353, 58, 127, 143, (lgfx::rgb565_t*)alerts_controls);
             xSemaphoreGive(this->_display_mutex);
         }
-        controls.deleteSprite();
         this->write_alerts(_start, ALERTS_PAGE_SIZE, _index);
     }
 }
@@ -293,7 +281,7 @@ void Display::write_alerts(uint8_t start, uint8_t size, uint8_t index)
         }
 
         uint8_t page_number = start / ALERTS_PAGE_SIZE + 1;
-        uint8_t total_pages = _count / ALERTS_PAGE_SIZE + 1;
+        uint8_t total_pages = (_count + ALERTS_PAGE_SIZE - 1) / ALERTS_PAGE_SIZE;
         s.deleteSprite();
         s.createSprite(50, 20);
         s.setTextColor(BORG_GREEN, TFT_BLACK);
