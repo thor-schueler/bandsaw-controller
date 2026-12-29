@@ -60,9 +60,10 @@ void Motion::log_stack_usage()
  * 
  * @param when - label for the log line, for example "feed" or "home"
  * 
- * @remarks A high level on the SPREAD pin inverts the en_spreadCycle flag, so the requested mode and the actual 
- * mode can differ. The fields are:
- *          - spread_flag : en_spreadCycle as stored in the driver
+ * @remarks The SPREAD pin is high on this board and inverts the en_spreadCycle flag. This is used on purpose:
+ * en_spreadCycle(true) selects StealthChop for the feed, because StallGuard only works there. en_spreadCycle(false) selects
+ * SpreadCycle for homing and the handwheel, which is smooth and quiet at higher speeds. The fields are:
+ *          - spread_flag : en_spreadCycle as reported by the driver. On this board that is the opposite of what was written
  *          - spread_pin  : level of the SPREAD pin
  *          - stealth     : 1 = driver is running StealthChop, 0 = driver is running SpreadCycle
  *          - error       : 1 = at least one of the reads failed, ignore the line
@@ -77,6 +78,30 @@ void Motion::log_driver_mode(const char* when)
     const bool stealth = this->_tmc_driver->stealth();
     error |= this->_tmc_driver->CRCerror;
     Logger.Info_f(F("MODE,%s,spread_flag=%d,spread_pin=%d,stealth=%d,error=%d"), when, spread_flag, spread_pin, stealth, error);
+}
+
+/**
+ * @brief Gets the load reading to expect at a feed speed when nothing is being cut.
+ * 
+ * @param frequency - step frequency in Hz
+ * @return uint16_t - the expected StallGuard reading
+ * 
+ * @remarks Average readings of a feed without stock on 2026-12-29, straight lines in between. Record them again with the 
+ * log_feed_load setting after changes to the motor, its current, the microsteps, the supply voltage or the mechanics.
+ */
+uint16_t Motion::get_unloaded_reading(uint16_t frequency)
+{
+    static constexpr struct { uint16_t frequency; uint16_t reading; } BASELINE[] =
+        {{ 48, 1 }, { 104, 19 }, { 208, 53 }, { 400, 101 }, { 608, 153 }, { 816, 198 }, { 1000, 233 }};
+
+    if(frequency <= BASELINE[0].frequency) return BASELINE[0].reading;
+    for(size_t i = 1; i < std::size(BASELINE); i++)
+    {
+        const auto& a = BASELINE[i-1];
+        const auto& b = BASELINE[i];
+        if(frequency <= b.frequency) return a.reading + (b.reading - a.reading) * (frequency - a.frequency) / (b.frequency - a.frequency);
+    }
+    return BASELINE[std::size(BASELINE) - 1].reading;
 }
 
 /**
@@ -97,8 +122,8 @@ void Motion::configure_driver()
     //
     // StallGuard configuration
     //
-    this->_tmc_driver->en_spreadCycle(false);           // StallGuard ONLY works in SpreadCycle
-    this->_tmc_driver->pwm_autoscale(true);             // Enable Stealthchop
+    this->_tmc_driver->en_spreadCycle(false);           // SpreadCycle, inverted by the SPREAD pin, see log_driver_mode
+    this->_tmc_driver->pwm_autoscale(true);
     this->_tmc_driver->TCOOLTHRS(0);                    // Stallguard disabled at this time
     this->_tmc_driver->SGTHRS(0);                       // Stallguard disabled at this time
     this->_tmc_driver->irun(31);                        // Running current ratio, 31 = 100%
@@ -239,7 +264,7 @@ void IRAM_ATTR Motion::stall_isr(void * arg)
 {
     Motion *_this = reinterpret_cast<Motion *>(arg);
     _this->_stall_alert = true;
-    if(_this->_state == MOTION_STATE::FEEDING && _this->_status_flag_callback != nullptr) 
+    if(_this->_state == MOTION_STATE::FEEDING && _this->_frequency.load() >= FREQUENCY_STALL_MIN && _this->_status_flag_callback != nullptr) 
     {
         // only set stallguard flags when stallguard is running during cutting motion. 
         _this->_status_flag_callback(1, 0x30);
@@ -789,6 +814,9 @@ void Motion::cutting_runner(void * args)
     uint8_t period = UINT8_MAX;
     bool startup_complete = false;    
     uint32_t samples = 0;
+    uint8_t stall_threshold = 0;
+    bool stall_monitored = false;
+    const uint8_t stall_limit_percent = Config::Jobs().stall_limit_percent;
     const bool log_load = Config::Jobs().log_feed_load;     // read once, so that a feed is either logged completely or not at all
 
     Logger.Info(F("... Starting feeding and cutting task"));
@@ -797,18 +825,14 @@ void Motion::cutting_runner(void * args)
     _this->ensure_driver_configured();
 
     // configure TMC2209 for stall guard. This means we need to run at lower speed, but that is fine :)
-    _this->_tmc_driver->en_spreadCycle(true);               // StallGuard ONLY works in SpreadCycle
-    _this->_tmc_driver->pwm_autoscale(false);               // Disable Stealthchop, we need StallGuard to work 
+    _this->_tmc_driver->en_spreadCycle(true);               // StealthChop, inverted by the SPREAD pin. StallGuard needs it, see log_driver_mode
+    _this->_tmc_driver->pwm_autoscale(false);               // fixed amplitude, the load readings were recorded with it
     _this->_tmc_driver->TCOOLTHRS(0xFFFFF);                 // Sets the minimum speed at which StallGuard and CoolStep are active. Range from 0...0xffff
-    _this->_tmc_driver->SGTHRS(50);                         // Threshold value where the stall interrupt is called. The value is 0...255.
-                                                            // 5-20    low sensitivity
-                                                            // 20-50   moderate
-                                                            // 50-100  high
-                                                            // 100+    very sensitive
-                                                            // the threshold might need to be adjusted depending on the speed.
+    _this->_tmc_driver->SGTHRS(0);                          // Threshold value where the stall interrupt is called. The value is 0...255.
+                                                            // the driver signals a stall when the reading is not above twice this value.
+                                                            // The reading rises with the speed, so the loop below sets it to match.
     if(_this->_status_flag_callback != nullptr) _this->_status_flag_callback(1, 0x30);
-    if(_this->_status_flag_callback != nullptr) _this->_status_flag_callback(0, 0x10);
-                                                            // reset stallguard flags
+                                                            // reset stallguard flags. The loop switches them on when the feed is fast enough
 
     _this->_frequency = FREQUENCY_FEED_START;
     esp_err_t r = ledc_channel_config(&_channel_config);
@@ -824,7 +848,7 @@ void Motion::cutting_runner(void * args)
     _this->limit_isr(_this);            // check if we are already at feed limit, if so, we can skip the feeding sequence.
     if(_this->_status_flag_callback != nullptr) _this->_status_flag_callback(0, 0x02);
     _this->_cutting_runner_stop_requested.store(false, std::memory_order_release);
-    if(log_load) Logger.Info(F("SG,ms,hz,raw,smooth,period_ms,diag,blade,read_error"));
+    if(log_load) Logger.Info(F("SG,ms,hz,raw,smooth,period_ms,diag,blade,read_error,limit"));
     while(_this->_feed_limit == false)
     {
         if(_this->_ems_state == EMS_STATE::SHUTDOWN)  break;
@@ -843,6 +867,22 @@ void Motion::cutting_runner(void * args)
                 startup_complete = true;
             }
             ledc_set_freq(LEDC_HIGH_SPEED_MODE, LEDC_TIMER_0, _this->_frequency); 
+        }
+
+        // let the stall limit follow the speed. The wheel can change it at any time.
+        const uint16_t frequency = _this->_frequency.load();
+        const bool monitor = frequency >= FREQUENCY_STALL_MIN;
+        const uint8_t threshold = monitor ? get_unloaded_reading(frequency) * stall_limit_percent / 200 : 0;
+        if(threshold != stall_threshold)
+        {
+            _this->_tmc_driver->SGTHRS(threshold);
+            stall_threshold = threshold;
+        }
+        if(monitor != stall_monitored)
+        {
+            if(_this->_status_flag_callback != nullptr) _this->_status_flag_callback(1, 0x30);
+            if(monitor && _this->_status_flag_callback != nullptr) _this->_status_flag_callback(0, 0x10);
+            stall_monitored = monitor;
         }
 
         float s = _this->feed_rate_ipm() * 100;
@@ -870,7 +910,7 @@ void Motion::cutting_runner(void * args)
         if(log_load)
         {
             // sg_result is the full 10 bit value, the chart and the smoothed value are limited to 255.
-            Logger.Info_f(F("SG,%lu,%u,%u,%u,%u,%d,%d,%d"),
+            Logger.Info_f(F("SG,%lu,%u,%u,%u,%u,%d,%d,%d,%u"),
                 static_cast<unsigned long>(now),
                 static_cast<unsigned>(_this->_frequency.load()),
                 static_cast<unsigned>(sg_result),
@@ -878,7 +918,8 @@ void Motion::cutting_runner(void * args)
                 static_cast<unsigned>(period),
                 digitalRead(DIAG_PIN),
                 _this->get_blade_status() == BLADE_STATE::RUNNING ? 1 : 0,
-                sg_read_error ? 1 : 0);
+                sg_read_error ? 1 : 0,
+                static_cast<unsigned>(stall_threshold * 2));
             if(samples++ % LOG_DRIVER_MODE_SAMPLES == 0) _this->log_driver_mode("feed");
         }
 
@@ -890,8 +931,8 @@ void Motion::cutting_runner(void * args)
     digitalWrite(EN_PIN, HIGH);                             // disable the stepper in case we terminated due to EMS or user termination.
     if(_this->_status_flag_callback != nullptr) _this->_status_flag_callback(1, 0x02);
                                                             // reset TMC2209 stall guard configuration.
-    _this->_tmc_driver->en_spreadCycle(false);              // StallGuard ONLY works in SpreadCycle
-    _this->_tmc_driver->pwm_autoscale(true);                // Enable Stealthchop
+    _this->_tmc_driver->en_spreadCycle(false);              // back to SpreadCycle
+    _this->_tmc_driver->pwm_autoscale(true);
     _this->_tmc_driver->TCOOLTHRS(0);                       // Stallguard disabled at this time
     _this->_tmc_driver->SGTHRS(0);                          // Stallguard disabled at this time
     _this->_cutting_metric = 0;

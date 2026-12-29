@@ -26,7 +26,7 @@ TEST_SUITE("motor driver")
         driver.lose_power();
         CHECK(feed_distance(saw) == doctest::Approx(2000).epsilon(0.01));
         CHECK(driver.current_ma == 2000);
-        CHECK(driver.stall_threshold == 50);
+        CHECK(driver.stall_threshold == 35);
         CHECK(saw.has_logged("TMC2209 has lost its configuration"));
     }
 

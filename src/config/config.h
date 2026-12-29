@@ -72,9 +72,13 @@ struct JOB_SETTINGS;
 #define TIMEOUT_FIELDS(X) \
     X(TIMEOUT_SETTINGS, uint16_t, task_shutdown_timeout , 2000, 1500, 10000, 100) 
 
+/*
+ * stall_limit_percent: a load reading at or below this share of the reading without load is a stall risk.
+ */
 #define JOBS_FIELDS(X) \
     X(JOB_SETTINGS, bool, use_task_for_manual_feeding, false, 0, 1, 1) \
-    X(JOB_SETTINGS, bool, log_feed_load, false, 0, 1, 1)
+    X(JOB_SETTINGS, bool, log_feed_load, false, 0, 1, 1) \
+    X(JOB_SETTINGS, uint8_t, stall_limit_percent, 70, 30, 90, 5)
 
 /**
  * Stores general settings
@@ -104,7 +108,7 @@ typedef struct JOB_SETTINGS : SETTINGS
 {
     JOBS_FIELDS(DECLARE)
 
-    uint8_t reserved[62] = {};
+    uint8_t reserved[61] = {};
         // when adding new settings, remember to lower the dimension of the reserved 
         // array by the number of bytes of the new settings added to keep 
         // the overall size the same

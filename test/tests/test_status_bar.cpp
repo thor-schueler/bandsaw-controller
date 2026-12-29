@@ -88,6 +88,24 @@ TEST_SUITE("status bar")
         CHECK(saw.shows_status(margin_safe, 83));
     }
 
+    TEST_CASE("there is no stall margin while the feed is too slow for it")
+    {
+        Saw saw;
+        saw.press(Button::Feed);
+        saw.run_ms(3000);
+        saw.stall();
+        while(sim.step_hz > 104) saw.turn_wheel(-1);
+        saw.run_ms(200);
+        CHECK_FALSE(saw.shows_status(stall_margin, 70));
+        saw.stall();
+        saw.run_ms(200);
+        CHECK_FALSE(saw.shows_status(stall_margin, 70));
+
+        while(sim.step_hz < 400) saw.turn_wheel(1);
+        saw.run_ms(200);
+        CHECK(saw.shows_status(margin_safe, 83));
+    }
+
     TEST_CASE("a stall outside of a cut is ignored")
     {
         Saw saw;
