@@ -180,7 +180,7 @@ void Motion::begin()
 
     // Task Registration
     Logger.Info(F("...   Starting motion management tasks."));
-    xTaskCreatePinnedToCore(manual_feed_runner, "manualFeedRunner", MOTION_RUNNER_STACK, this, 1, &_manual_feed_task, 1);
+    xTaskCreatePinnedToCore(manual_feed_runner, "manualFeedRunner", 2560, this, 1, &_manual_feed_task, 1);
     xTaskCreatePinnedToCore(blade_safety_monitor, "bladeSafetyMonitor", 2048, this, 5, &_blade_safety_task, 1);
 
     // Start driver serial
