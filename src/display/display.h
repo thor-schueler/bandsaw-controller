@@ -139,6 +139,7 @@ extern const uint16_t settings_controls[] PROGMEM;
 extern const uint16_t settings_general[] PROGMEM;
 extern const uint16_t settings_jobs[] PROGMEM;
 extern const uint16_t settings_timeouts[] PROGMEM;
+extern const uint16_t settings_dynamic_feeding[] PROGMEM;
 
 extern const size_t homing_title_size;
 extern const size_t homing_size;
@@ -197,11 +198,12 @@ typedef enum SETTING_SCREENS
   INVALID = 0,
   GENERAL = 1,
   JOBS = 2,
-  TIMEOUTS = 3
+  TIMEOUTS = 3,
+  DYNAMIC_FEEDING = 4
 } setting_screens_t;
 
 
-using settings_variant_t = std::variant<settings_t, general_settings_t, timeout_settings_t, job_settings_t>;
+using settings_variant_t = std::variant<settings_t, general_settings_t, timeout_settings_t, job_settings_t, feeding_settings_t>;
 
 /**
  * @brief Define the attributes of a settings subscreen

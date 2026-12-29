@@ -81,7 +81,8 @@ void Controller::begin()
     this->_inputs->register_command(SCREENS::SETTINGS, 2, std::bind(&Controller::view_settings, this, std::placeholders::_1, std::placeholders::_2), nullptr, true);
     this->_inputs->register_command(SCREENS::SETTINGS, 3, (this->_display->get_settings_screens())[0].entry, (this->_display->get_settings_screens())[0].exit, (this->_display->get_settings_screens())[0].name, false);
     this->_inputs->register_command(SCREENS::SETTINGS, 4, (this->_display->get_settings_screens())[1].entry, (this->_display->get_settings_screens())[1].exit, (this->_display->get_settings_screens())[1].name, false);
-    this->_inputs->register_command(SCREENS::SETTINGS, 5, (this->_display->get_settings_screens())[2].entry, (this->_display->get_settings_screens())[2].exit, (this->_display->get_settings_screens())[2].name, false);        
+    this->_inputs->register_command(SCREENS::SETTINGS, 5, (this->_display->get_settings_screens())[2].entry, (this->_display->get_settings_screens())[2].exit, (this->_display->get_settings_screens())[2].name, false);
+    this->_inputs->register_command(SCREENS::SETTINGS, 6, (this->_display->get_settings_screens())[3].entry, (this->_display->get_settings_screens())[3].exit, (this->_display->get_settings_screens())[3].name, false);
     this->_inputs->begin();
 
 

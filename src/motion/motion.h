@@ -55,6 +55,7 @@
 #define FREQUENCY_FEED 100 * (MOTOR_MICROSTEPS == 0 ? 1 : MOTOR_MICROSTEPS) 
 #define FREQUENCY_FEED_START FREQUENCY_FEED_MIN
 #define FREQUENCY_FEED_INCREMENT 2 * (MOTOR_MICROSTEPS == 0 ? 1 : MOTOR_MICROSTEPS)
+#define FREQUENCY_STALL_MIN 50 * (MOTOR_MICROSTEPS == 0 ? 1 : MOTOR_MICROSTEPS)     // below, the load reading is too small and noisy to detect a stall
 
 // wheel parameters
 #define STEPS_PER_CLICK 100
@@ -425,6 +426,14 @@ class Motion
         void log_driver_mode(const char* when);
 
         /**
+         * @brief Gets the load reading to expect at a feed speed when nothing is being cut.
+         * 
+         * @param frequency - step frequency in Hz
+         * @return uint16_t - the expected StallGuard reading
+         */
+        static uint16_t get_unloaded_reading(uint16_t frequency);
+
+        /**
          * @brief Writes the complete basic configuration to the TMC2209.
          */
         void configure_driver();
@@ -452,7 +461,8 @@ class Motion
         std::atomic<bool> _speed_monitor_stop_requested{false};
         std::atomic<bool> _manual_feed_runner_stop_requested{false};
         std::atomic<bool> _cutting_runner_stop_requested{false};
-        volatile bool _stall_alert = false;
+        volatile bool _stall_alert = false;             // set by the driver's stall signal, cleared by the cutting task
+        volatile uint32_t _stall_ms = 0;                // time of the last stall signal
         volatile float _manual_speed = 0;        
         volatile uint32_t _last_wheel_click = 0;
         volatile bool _blade_stop_requested = false;

@@ -3,6 +3,7 @@
 
 #include <TMCStepper.h>
 #include "support/saw.h"
+#include "support/stored_settings.h"
 #include "src/display/display.h"
 
 static bool shows_blade(Saw& saw)
@@ -85,6 +86,70 @@ TEST_SUITE("status bar")
         saw.run_ms(1500);
         saw.press(Button::Feed);
         saw.run_ms(3000);
+        CHECK(saw.shows_status(margin_safe, 83));
+    }
+
+    TEST_CASE("the stall risk goes away when the load has been low for a while")
+    {
+        Saw saw;                                // the reading without load is 101
+        driver.load = 100;
+        saw.press(Button::Feed);
+        saw.run_ms(3000);
+        driver.load = 60;
+        saw.stall();
+        saw.run_ms(5000);
+        CHECK(saw.shows_status(margin_stall_risk, 83));
+
+        driver.load = 80;                       // above the limit of 70, but not above 85
+        saw.run_ms(5000);
+        CHECK(saw.shows_status(margin_stall_risk, 83));
+
+        driver.load = 100;
+        saw.run_ms(1500);
+        CHECK(saw.shows_status(margin_stall_risk, 83));
+        saw.stall();                            // starts the time again
+        saw.run_ms(1500);
+        CHECK(saw.shows_status(margin_stall_risk, 83));
+        saw.run_ms(1000);
+        CHECK(saw.shows_status(margin_safe, 83));
+
+        saw.stall();                            // and it works again
+        saw.run_ms(200);
+        CHECK(saw.shows_status(margin_stall_risk, 83));
+    }
+
+    TEST_CASE("the stall risk follows its settings")
+    {
+        store_settings<feeding_settings_t>("feeding", [](auto& s) { s.stall_limit_percent = 60; s.stall_clear_percent = 50; s.stall_clear_time = 5000; });
+        Saw saw;
+        saw.press(Button::Feed);
+        driver.load = 55;                       // above 50, but it never clears below the limit
+        saw.run_ms(3000);
+        saw.stall();
+        saw.run_ms(8000);
+        CHECK(saw.shows_status(margin_stall_risk, 83));
+        driver.load = 65;
+        saw.run_ms(4500);
+        CHECK(saw.shows_status(margin_stall_risk, 83));
+        saw.run_ms(1500);
+        CHECK(saw.shows_status(margin_safe, 83));
+    }
+
+    TEST_CASE("there is no stall margin while the feed is too slow for it")
+    {
+        Saw saw;
+        saw.press(Button::Feed);
+        saw.run_ms(3000);
+        saw.stall();
+        while(sim.step_hz > 104) saw.turn_wheel(-1);
+        saw.run_ms(200);
+        CHECK_FALSE(saw.shows_status(stall_margin, 70));
+        saw.stall();
+        saw.run_ms(200);
+        CHECK_FALSE(saw.shows_status(stall_margin, 70));
+
+        while(sim.step_hz < 400) saw.turn_wheel(1);
+        saw.run_ms(200);
         CHECK(saw.shows_status(margin_safe, 83));
     }
 

@@ -198,7 +198,7 @@ TEST_SUITE("cutting")
         saw.run_ms(500);
         CHECK(driver.spread_cycle);
         CHECK_FALSE(driver.autoscale);
-        CHECK(driver.stall_threshold == 50);
+        CHECK(driver.stall_threshold == 0);     // still too slow
         CHECK(driver.stall_min_speed == 0xFFFFF);
         saw.press(Button::Feed);
         saw.run_ms(1500);
@@ -206,6 +206,35 @@ TEST_SUITE("cutting")
         CHECK(driver.autoscale);
         CHECK(driver.stall_threshold == 0);
         CHECK(driver.stall_min_speed == 0);
+    }
+
+    TEST_CASE("the stall limit follows the feed speed")
+    {
+        // the lowest reading at each speed in a feed without stock, recorded on the saw on 2026-12-29
+        struct { int hz; int lowest; } recorded[] = {{ 208, 40 }, { 224, 46 }, { 400, 92 }, { 608, 136 }, { 816, 174 }, { 1000, 200 }};
+        Saw saw;
+        REQUIRE(start_cut(saw));
+        saw.run_ms(3000);
+        for(const auto& r : recorded)
+        {
+            CAPTURE(r.hz);
+            while(sim.step_hz != r.hz) saw.turn_wheel(sim.step_hz < r.hz ? 1 : -1);
+            saw.run_ms(100);
+            CHECK(driver.stall_threshold * 2 < r.lowest);           // no false alarm
+            CHECK(driver.stall_threshold * 2 > r.lowest * 0.7);     // but close enough to be useful
+        }
+        while(sim.step_hz > 104) saw.turn_wheel(-1);
+        saw.run_ms(100);
+        CHECK(driver.stall_threshold == 0);
+    }
+
+    TEST_CASE("the stall limit can be changed in the settings")
+    {
+        store_settings<feeding_settings_t>("feeding", [](auto& s) { s.stall_limit_percent = 50; });
+        Saw saw;
+        REQUIRE(start_cut(saw));
+        saw.run_ms(3000);
+        CHECK(driver.stall_threshold == 25);    // half of 101, and the driver doubles it
     }
 
     TEST_CASE("the chart shows the speed and the load")
@@ -239,16 +268,16 @@ TEST_SUITE("cutting")
         driver.load = 900;                      // more than the chart can show
         REQUIRE(start_cut(saw));
         saw.run_ms(3000);
-        CHECK(saw.logged_lines("SG,ms,hz,raw,smooth,period_ms,diag,blade,read_error").size() == 1);
+        CHECK(saw.logged_lines("SG,ms,hz,raw,smooth,period_ms,diag,blade,read_error,limit,risk").size() == 1);
         const auto lines = saw.logged_lines("SG,");
         CHECK(lines.size() == doctest::Approx(61).epsilon(0.05));       // 20 per second
         CAPTURE(lines.back());
-        CHECK(lines.back().find(",400,900,255,50,0,1,0") != std::string::npos);
+        CHECK(lines.back().find(",400,900,255,50,0,1,0,70,0") != std::string::npos);
         CHECK(saw.logged_lines("MODE,feed,spread_flag=1,spread_pin=0,stealth=0,error=0").size() == 2);
 
         driver.is_disconnected = true;
         saw.run_ms(2100);
-        CHECK(saw.logged_lines("SG,").back().find(",400,0,0,50,0,1,1") != std::string::npos);
+        CHECK(saw.logged_lines("SG,").back().find(",400,0,0,50,0,1,1,70,0") != std::string::npos);
         CHECK(saw.logged_lines("error=1").size() == 1);
     }
 

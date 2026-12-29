@@ -16,6 +16,7 @@ TEST_SUITE("stored settings")
         CHECK(Config::General().activate_backlight_with_cold_light);
         CHECK(Config::Jobs().log_feed_load);
         CHECK(Config::Timeouts().task_shutdown_timeout == 3300);
+        CHECK(Config::Feeding().stall_limit_percent == 70);     // not stored, like after an update that adds a section
         CHECK(HardwareSerial::output().find("[ERROR]") == std::string::npos);
     }
 
@@ -37,12 +38,13 @@ TEST_SUITE("stored settings")
         Config::Jobs().log_feed_load = true;
         Config::save();
         const auto saved = sim.flash;
-        REQUIRE(saved.size() == 3);
+        REQUIRE(saved.size() == 4);
 
         // the tests make the same bytes from the same settings, and the test above shows that those can be loaded
         store_settings<general_settings_t>("general", [](auto&) {});
         store_settings<job_settings_t>("jobs", [](auto& s) { s.log_feed_load = true; });
         store_settings<timeout_settings_t>("timeouts", [](auto& s) { s.task_shutdown_timeout = 4100; });
+        store_settings<feeding_settings_t>("feeding", [](auto&) {});
         const auto jobs = stored_settings<job_settings_t>("jobs");
         CHECK(jobs.log_feed_load);
         const size_t start = offsetof(settings_t, crc) + 4;

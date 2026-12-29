@@ -345,9 +345,16 @@ To stop a cut early, press **Feed** again. The Blade button is ignored during a 
 - The bottom chart is the motor load from the TMC2209's StallGuard reading. Orange is the smoothed
   reading, gray is the raw reading and blue is how fast it changes. **A lower reading means more
   load.** Readings also change with the feed rate. Each line is scaled to its own highest value.
-- **Stall Margin** is the smoothed reading. The label next to it is SAFE until the driver signals a
-  stall, then STALL RISK for the rest of the cut. The firmware does not slow or stop the feed when
-  this happens, so reduce the feed yourself.
+- **Stall Margin** is the smoothed reading. The label next to it is SAFE until the raw reading falls to
+  the stall limit, then STALL RISK. It goes back to SAFE once the smoothed reading has stayed high
+  enough for two seconds. The firmware does not slow or stop the feed, so reduce it yourself. Below
+  about 0.6 IPM the readings are too small to detect a stall, so the stall margin is not shown. It
+  starts again at SAFE when the feed is faster.
+
+The stall limit follows the feed rate. It is a share of the reading without stock at that rate, 70% by
+default, see **Stall Limit Percent** in the [settings](#settings). Higher means an earlier warning.
+The readings without stock are in `get_unloaded_reading` in `src/motion/motion.cpp`. Record them again
+after changes to the feed motor or the mechanics.
 
 ### Air, coolant and lights
 
@@ -398,11 +405,18 @@ need to save them.
 | General | Activate Backlight With Warm Light | Off | Turns on the light strip with the warm light |
 | Jobs | Use Task For Manual Feeding | Off | Uses a separate task to calculate the speed shown during manual feed |
 | Jobs | Log Feed Load | Off | Writes the load readings to the serial log during a feed, and the motor driver's mode during a feed or homing |
+| Dynamic Feeding | Stall Limit Percent | 70 | Shows STALL RISK when the load reading falls to this share of the reading without stock. From 30 to 90, in steps of 5. |
+| Dynamic Feeding | Stall Clear Percent | 85 | The smoothed reading must stay above this share before STALL RISK goes away. From 40 to 95, in steps of 5. The stall limit is used if it is higher. |
+| Dynamic Feeding | Stall Clear Time | 2000 | How long it must stay there, in milliseconds. From 500 to 10000, in steps of 500. |
 | Timeouts | Task Shutdown Timeout | 2000 | How long to wait for a task to stop, in milliseconds. From 1500 to 10000, in steps of 100. |
 
-| General | Jobs | Timeouts |
-| --- | --- | --- |
-| ![General](docs/images/settings-general.png) | ![Jobs](docs/images/settings-jobs.png) | ![Timeouts](docs/images/settings-timeouts.png) |
+| General | Jobs |
+| --- | --- |
+| ![General](docs/images/settings-general.png) | ![Jobs](docs/images/settings-jobs.png) |
+
+| Timeouts | Dynamic Feeding |
+| --- | --- |
+| ![Timeouts](docs/images/settings-timeouts.png) | ![Dynamic Feeding](docs/images/settings-dynamic-feeding.png) |
 
 **Restart Controller** in the General section restarts the ESP32 after a confirmation, without
 unplugging anything. Use it to see the startup lines in the serial log, which stays connected.
@@ -432,8 +446,8 @@ The serial log runs at 115200 baud and records each action. It also prints free 
 use about once a minute.
 
 To record the motor load, turn on **Log Feed Load** in the Jobs settings and save. The next feed then
-writes about 20 `SG` lines a second, with the step rate in Hz, the raw and smoothed reading and whether
-the blade is running. The first `SG` line names the columns. `MODE` lines show which mode the motor
+writes about 20 `SG` lines a second, with the step rate in Hz, the raw and smoothed reading, whether
+the blade is running, the stall limit and whether STALL RISK is shown. The first `SG` line names the columns. `MODE` lines show which mode the motor
 driver is using, during a feed and once in each homing run.
 
 ## Changing the firmware
