@@ -519,7 +519,6 @@ simulation. They have not been confirmed on the machine.
 
 **Affects automatic stops**
 
-- **Turning air or coolant from Auto to Off during a cut can leave it on.**
 - **Leftover handwheel movement can take over a feed or homing.** This happens when you press Feed or
   Home while the carriage still moves from the handwheel. It can then reverse or stop while the blade
   keeps running. Let the carriage come to rest first.

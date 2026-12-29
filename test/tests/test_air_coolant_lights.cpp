@@ -102,8 +102,7 @@ TEST_SUITE("air coolant and lights")
         CHECK(saw.is_air_open());
     }
 
-    // Known issue: the task that follows the blade opens the valve once more before it ends.
-    TEST_CASE("turning air from auto to off during a cut closes it" * doctest::should_fail())
+    TEST_CASE("turning air from auto to off during a cut closes it")
     {
         Saw saw({ .air = Mode::Auto });
         toggle_blade(saw);
@@ -111,15 +110,29 @@ TEST_SUITE("air coolant and lights")
         saw.set_air(Mode::Off);
         saw.run_ms(1000);
         CHECK_FALSE(saw.is_air_open());
+        CHECK(saw.shows(Button::Air, Tab::Off));
     }
 
-    TEST_CASE("turning coolant from auto to off during a cut closes it" * doctest::should_fail())
+    TEST_CASE("turning coolant from auto to off during a cut closes it")
     {
         Saw saw({ .coolant = Mode::Auto });
         toggle_blade(saw);
         REQUIRE(saw.is_coolant_open());
         saw.set_coolant(Mode::Off);
         saw.run_ms(1000);
+        CHECK_FALSE(saw.is_coolant_open());
+        CHECK(saw.shows(Button::Coolant, Tab::Off));
+    }
+
+    TEST_CASE("turning one from auto to off during a cut leaves the other one on auto")
+    {
+        Saw saw({ .air = Mode::Auto, .coolant = Mode::Auto });
+        toggle_blade(saw);
+        saw.set_air(Mode::Off);
+        saw.run_ms(1000);
+        CHECK_FALSE(saw.is_air_open());
+        CHECK(saw.is_coolant_open());
+        toggle_blade(saw);
         CHECK_FALSE(saw.is_coolant_open());
     }
 
