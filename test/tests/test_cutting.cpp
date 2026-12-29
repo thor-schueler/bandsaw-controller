@@ -316,8 +316,7 @@ TEST_SUITE("cutting")
         CHECK_FALSE(saw.has_logged("SG,"));
     }
 
-    // Known issue: the wheel still changes the speed that is shown after the feed has stopped.
-    TEST_CASE("the speed is 0 after a finished cut even if the handwheel turns" * doctest::should_fail())
+    TEST_CASE("the speed is 0 after a finished cut even if the handwheel turns")
     {
         Saw saw({ .position = Saw::TRAVEL - 1000 });
         REQUIRE(start_cut(saw));

@@ -194,15 +194,70 @@ TEST_SUITE("handwheel")
         CHECK(saw.run_until([&] { return saw.position() <= 0; }, 15000));
     }
 
-    // Known issue: the time since the last click is kept in 16 bits, and 1.2 times it wraps around to 0.
-    // The firmware then divides by that, which restarts the controller. It also ends the test program, so this test only
-    // runs with --no-skip. Remove the skip once this is fixed.
-    TEST_CASE("the pause before a click never stops the firmware" * doctest::skip())
+    TEST_CASE("the pause before a click never stops the firmware")
     {
         Saw saw;
         saw.turn_wheel(1, 1);
-        saw.run_ms(54613);
-        saw.turn_wheel(1);
-        CHECK(saw.position() > 10000);
+        for(int ms : { 54613, 65535, 54613 })
+        {
+            saw.run_ms(ms);
+            const double position = saw.position();
+            saw.turn_wheel(1);
+            CHECK(saw.position() > position);
+        }
+    }
+
+    TEST_CASE("feed takes over while the carriage still moves from the handwheel")
+    {
+        Saw saw;
+        saw.press(Button::Start);
+        saw.run_ms(800);
+        saw.turn_wheel(-40, 10);                // away from the blade, the wrong way for the feed
+        REQUIRE(saw.is_moving());
+        sim.set_expander(0, LOW);               // the feed button
+        const bool is_feeding = saw.run_until([&] { saw.turn_wheel(-1, 20); return sim.has_task("cuttingRunner"); }, 200);
+        sim.set_expander(0, HIGH);
+        REQUIRE(is_feeding);
+        saw.run_ms(300);
+        const double start = saw.position();
+        for(int i = 0; i < 50; i++)
+        {
+            saw.run_ms(100);
+            CHECK(saw.is_moving());
+            CHECK(sim.pin(15));                 // towards the blade
+        }
+        CHECK(saw.position() - start > 1000);
+        CHECK(saw.is_blade_on());
+    }
+
+    TEST_CASE("homing takes over while the carriage still moves from the handwheel")
+    {
+        Saw saw;
+        sim.set_expander(8, LOW);               // the home button
+        const bool is_homing = saw.run_until([&] { saw.turn_wheel(1, 20); return sim.has_task("homingRunner"); }, 200);
+        sim.set_expander(8, HIGH);
+        REQUIRE(is_homing);
+        saw.run_ms(300);
+        CHECK(saw.run_until([&] { return !saw.is_motor_on(); }, 15000));
+        CHECK(saw.position() <= 0);
+        const double position = saw.position();
+        saw.run_ms(3000);
+        CHECK(saw.position() == position);      // nothing is left to do for the handwheel
+    }
+
+    TEST_CASE("the carriage stops when the settings are opened while it still moves")
+    {
+        Saw saw;
+        saw.turn_wheel(40, 10);
+        REQUIRE(saw.is_moving());
+        saw.tap_settings();
+        saw.run_ms(300);
+        CHECK_FALSE(saw.is_motor_on());
+        const double position = saw.position();
+        saw.tap_settings();
+        saw.run_ms(3000);
+        CHECK(saw.position() == position);
+        saw.turn_wheel(5);
+        CHECK(saw.position() > position);
     }
 }

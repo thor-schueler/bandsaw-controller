@@ -309,7 +309,11 @@ class Motion
          * @brief Puts the machine into MOTION_STATE::IDLE
          * 
          */
-        void unlock() { this->_state = MOTION_STATE::IDLE; }
+        void unlock() 
+        { 
+            this->_state = MOTION_STATE::IDLE; 
+            if(this->_ems_state == EMS_STATE::SHUTDOWN) this->_state = MOTION_STATE::SHUTDOWN;      // only the release of the EMS ends the shutdown
+        }
 
         /**
          * @brief Reports if the carriage is at the home limit. 
@@ -452,10 +456,23 @@ class Motion
          */
         void ensure_driver_configured();
 
+        /**
+         * @brief Waits until the handwheel task has let go of the stepper, and drops the steps it has left. 
+         */
+        void wait_for_manual_feed();
+
+        /**
+         * @brief Reserves the stepper for the handwheel task.
+         * 
+         * @return true if the handwheel can move the carriage, false if something else is using it. 
+         */
+        bool claim_manual_feed();
+
         HardwareSerial* _tmc_serial = nullptr;
         TMC2209Stepper* _tmc_driver = nullptr;
         std::atomic<uint16_t> _steps_taken{0};
         std::atomic<int32_t> _step_balance{0};
+        std::atomic<bool> _is_manual_feed_moving{false};    // the handwheel task is using the stepper
         std::atomic<uint16_t> _manual_frequency{800};
         std::atomic<int64_t> _time_stamp{esp_timer_get_time()};
         std::atomic<uint16_t> _frequency{0};

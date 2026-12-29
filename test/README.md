@@ -63,8 +63,6 @@ A test for a bug that is not fixed yet describes the right behavior and is marke
 grep -A1 "Known issue" tests/*.cpp
 ```
 
-One of them ends the whole program, so it is skipped instead. See the last test in `test_handwheel.cpp`.
-
 ## What they cannot show
 
 Real electrical noise, the wiring, real motor load and stalls, whether the firmware is fast enough, and problems when tasks interrupt each other or run on both cores at once. In the simulation, code takes no time and only waiting does. Check this on the saw before each release, first without a blade and without material:
