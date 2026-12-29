@@ -494,15 +494,16 @@ air_state_t Motion::manage_air(uint8_t gpio_on, uint8_t gpio_auto, std::function
 {
     if(gpio_auto == LOW && gpio_on == LOW)
     {
-        digitalWrite(SOLENOID_A_PIN, LOW);
-        Logger.Info(F("... Air blast solendoid switched off"));
-
+        // Leave auto first, then stop the monitor, and only then close the valve. The monitor opens it while the blade runs
+        // for as long as this is on auto, and it finishes its current pass before it stops.
+        this->_air_state = AIR_STATE::OFF;
         if(this->_blade_task != NULL && this->_coolant_state != COOLANT_STATE::AUTO)
         {
             this->request_task_stop(this->_blade_task, this->_blade_monitor_stop_requested, "bladeMonitor");
         }
+        digitalWrite(SOLENOID_A_PIN, LOW);
+        Logger.Info(F("... Air blast solendoid switched off"));
         if(this->_status_flag_callback != nullptr) this->_status_flag_callback(1, 0x08);
-        this->_air_state = AIR_STATE::OFF;
     }
     if(gpio_on == HIGH)
     {
@@ -554,15 +555,16 @@ coolant_state_t Motion::manage_coolant(uint8_t gpio_on, uint8_t gpio_auto, std::
 {
     if(gpio_auto == LOW && gpio_on == LOW)
     {
-        digitalWrite(SOLENOID_B_PIN, LOW);
-        Logger.Info(F("... Coolant solendoid switched off"));
-
+        // Leave auto first, then stop the monitor, and only then close the valve. The monitor opens it while the blade runs
+        // for as long as this is on auto, and it finishes its current pass before it stops.
+        this->_coolant_state = COOLANT_STATE::OFF;
         if(this->_blade_task != NULL && this->_air_state != AIR_STATE::AUTO)
         {
             this->request_task_stop(this->_blade_task, this->_blade_monitor_stop_requested, "bladeMonitor");
         }
-        if(this->_status_flag_callback != nullptr) this->_status_flag_callback(1, 0x04);        
-        this->_coolant_state = COOLANT_STATE::OFF;
+        digitalWrite(SOLENOID_B_PIN, LOW);
+        Logger.Info(F("... Coolant solendoid switched off"));
+        if(this->_status_flag_callback != nullptr) this->_status_flag_callback(1, 0x04);
     }
     if(gpio_on == HIGH)
     {
