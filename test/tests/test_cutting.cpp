@@ -72,16 +72,31 @@ TEST_SUITE("cutting")
         CHECK(saw.is_blade_on());
     }
 
-    // Known issue: it takes at least 250 ms from the blade to the feed.
-    TEST_CASE("the feed does not run on without the blade when a cut is stopped" * doctest::should_fail())
+    TEST_CASE("the feed does not run on without the blade when a cut is stopped")
     {
         Saw saw;
         REQUIRE(start_cut(saw));
         saw.run_ms(3000);
         sim.set_expander(0, LOW);
-        REQUIRE(saw.run_until([&] { return !saw.is_blade_on(); }, 3000));
-        saw.run_ms(50);
+        REQUIRE(saw.run_until([&] { return !saw.is_blade_on(); }, 200));
         CHECK_FALSE(saw.is_moving());
+        saw.run_ms(3000);
+        CHECK_FALSE(saw.is_motor_on());
+    }
+
+    TEST_CASE("a cut can be stopped right after it has started")
+    {
+        Saw saw;
+        REQUIRE(start_cut(saw));
+        saw.run_ms(100);
+        saw.press(Button::Feed);
+        saw.run_ms(100);
+        CHECK_FALSE(saw.is_motor_on());
+        CHECK_FALSE(saw.is_blade_on());
+        const double position = saw.position();
+        saw.run_ms(3000);
+        CHECK(saw.position() == position);
+        CHECK(saw.shows(Button::Feed, Tab::Off));
     }
 
     TEST_CASE("the feed and the blade stop at the feed limit")

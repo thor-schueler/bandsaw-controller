@@ -249,16 +249,18 @@ class Motion
         /**
          * @brief Starts the homing sequence
          * 
-         * @param complete - function to call when the homing is complete.
+         * @param complete - function to call when it is complete. nullptr to stop instead.
+         * @return false if it should stop, but the task has not ended in time. The motor is off even then. 
          */
-        void home(std::function<void(bool)> complete);
+        bool home(std::function<void(bool)> complete);
 
         /**
          * @brief Starts the cutting and feeding sequence
          * 
-         * @param complete - function to call when the homing is complete.
+         * @param complete - function to call when it is complete. nullptr to stop instead.
+         * @return false if it should stop, but the task has not ended in time. The motor is off even then. 
          */
-        void feed(std::function<void(bool)> complete);
+        bool feed(std::function<void(bool)> complete);
 
         /**
          * @brief Gets the current state of the motion object
@@ -423,8 +425,10 @@ class Motion
          * 
          * This pattern is safer than simply toggling a volatile flag and spinning on the handle because
          * it ensures the task owns the shutdown path and the handle is cleared only after exit.
+         * 
+         * @return true if the task has ended, false if it is still running after the timeout. 
          */
-        void request_task_stop(TaskHandle_t& task_handle, std::atomic<bool>& stop_flag, const char* task_name, uint32_t timeout_ms = 0);
+        bool request_task_stop(TaskHandle_t& task_handle, std::atomic<bool>& stop_flag, const char* task_name, uint32_t timeout_ms = 0);
 
         /**
          * @brief Checks if the blade is allowed to run based on safety criteria

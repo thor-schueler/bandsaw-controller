@@ -59,7 +59,6 @@ void vTaskDelete(TaskHandle_t task)
     abort();
 }
 void vTaskDelay(TickType_t ticks) { sim.wait(std::max<TickType_t>(ticks, 1), nullptr); }
-eTaskState eTaskGetState(TaskHandle_t task) { return sim.is_ended(task) ? eDeleted : eBlocked; }
 UBaseType_t uxTaskGetStackHighWaterMark(TaskHandle_t) { return 512; }
 BaseType_t xTaskNotifyGive(TaskHandle_t task) { sim.notify(task); return pdPASS; }
 void vTaskNotifyGiveFromISR(TaskHandle_t task, BaseType_t*) { sim.notify(task); }

@@ -411,7 +411,11 @@ void Controller::toggle_feed(uint8_t gpio, const char* command)
             // the homing task is in progress and we need to terminate it before we can start feeding...
             // we do this by simply simultaing the homing toggle
             this->_display->show_toast(F("Toggling Feeding during homing. Aborting homing."));
-            this->_motion->home(nullptr);
+            if(!this->_motion->home(nullptr))
+            {
+                this->_display->show_toast(F("Homing did not stop in time. Cannot start feeding."));
+                return;
+            }
             vTaskDelay(pdMS_TO_TICKS(200));
         }
 
@@ -475,26 +479,22 @@ void Controller::toggle_feed(uint8_t gpio, const char* command)
     }
     else if(this->_motion->get_state() == MOTION_STATE::FEEDING)
     {
-        // machine is feeding, we need to stop feeding and switch off the blade if necessary.
-        this->_display->set_button(gpio, TOUCH_TAB_STATE::ON);
-        this->_display->set_button_tab(gpio, TOUCH_TAB_STATE::OFF); 
+        // machine is feeding, we need to stop feeding first and then switch off the blade. The cutting task does both, and
+        // waits a little after it has switched off the blade. That is to prevent the EMI pulse of the blade to interfere with 
+        // SPI transaction and corrupting the screen. Then we proceed with updating the display.
+        const bool stopped = this->_motion->feed(nullptr);
         if(this->_motion->get_blade_status() != BLADE_STATE::STOPPED)
         {
-            // we first switch off the blade motor, then add a short delay to give the spi
-            // transaction an opportunity to complete before we toggle the blade. That is to prevent the EMI
-            // pulse of the blade activating to interfere with SPI transaction and corrupting the screen.
-            // then we proceed with updating the display
-            if(this->_motion->deactivate_blade() == BLADE_STATE::STOPPED)
-            {   
-                vTaskDelay(pdMS_TO_TICKS(250));
-                this->_display->set_button_tab(EXT_GPIO_START_PIN, TOUCH_TAB_STATE::OFF);
-            }
-            else this->_display->add_alert("Unable to stop blade!");
+            // the cutting task has already ended, or it does not react
+            this->_motion->deactivate_blade();
+            vTaskDelay(pdMS_TO_TICKS(250));
         }
+        this->_display->set_button(gpio, TOUCH_TAB_STATE::ON);
+        this->_display->set_button_tab(gpio, TOUCH_TAB_STATE::OFF); 
+        if(!stopped) this->_display->add_alert(F("The feed task did not stop in time. Motor and blade are off."));
         this->_display->set_button_tab(EXT_GPIO_START_PIN, this->_motion->get_blade_status() == BLADE_STATE::STOPPED ? TOUCH_TAB_STATE::OFF : TOUCH_TAB_STATE::ON);
         this->_display->set_workarea_title(nullptr, 0, "");
         this->_display->cutting_complete(false);
-        this->_motion->feed(nullptr);
         vTaskDelay(pdMS_TO_TICKS(200));
         this->_display->start_feed_animation([this](){ return this->_motion->feed_rate_ipm(); });
     }
@@ -691,7 +691,7 @@ void Controller::home(uint8_t gpio, const char* command)
     else if (this->_motion->get_state() == MOTION_STATE::HOMING)
     {
         this->_display->set_workarea_title(nullptr, 0, "");
-        this->_motion->home(nullptr);
+        if(!this->_motion->home(nullptr)) this->_display->add_alert(F("The homing task did not stop in time. The motor is off."));
         vTaskDelay(pdMS_TO_TICKS(200));
         this->_display->start_feed_animation([this](){ return this->_motion->feed_rate_ipm(); });
     }

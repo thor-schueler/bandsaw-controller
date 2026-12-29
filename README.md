@@ -520,9 +520,6 @@ simulation. They have not been confirmed on the machine.
 **Affects automatic stops**
 
 - **A stall does not stop the feed.** It only changes the label on the screen.
-- **A task that does not stop in time is treated as stopped.** The minimum timeout of 1500 ms makes
-  this less likely but does not rule it out.
-- **Stopping a cut stops the blade before the feed.** The feed runs on for at least 250 ms.
 
 **Other**
 

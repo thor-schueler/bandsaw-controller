@@ -158,6 +158,8 @@ Display::~Display()
         this->status_timer = NULL;
     }
 
+    this->_touchRunner_stop_requested.store(true, std::memory_order_release);
+    if(this->_touchRunner != NULL) xTaskNotifyGive(this->_touchRunner);         // the only one that waits for a notification
     this->request_task_stop(this->_touchRunner, this->_touchRunner_stop_requested, "touchRunner");
     this->request_task_stop(this->_homing_animation, this->_homing_animation_stop_requested, "homingAnnimationRunner");
     this->request_task_stop(this->_fas_runner, this->_fas_stop_requested, "feedsAndSpeedsWatcher");
@@ -186,15 +188,10 @@ void Display::request_task_stop(TaskHandle_t& task_handle, std::atomic<bool>& st
     if(timeout_ms == 0) timeout_ms = Config::Timeouts().task_shutdown_timeout;
 
     stop_flag.store(true, std::memory_order_release);
-    xTaskNotifyGive(task_handle);
+            // every task clears its own handle at the end, so do not use the handle in here. It can become invalid at any moment.
     const uint32_t start_ms = millis();
     while(task_handle != NULL && (millis() - start_ms) < timeout_ms)
     {
-        if(eTaskGetState(task_handle) == eDeleted)
-        {
-            task_handle = NULL;
-            break;
-        }
         vTaskDelay(pdMS_TO_TICKS(10));
     }
 

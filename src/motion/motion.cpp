@@ -228,32 +228,30 @@ void Motion::begin()
  * 
  * This pattern is safer than simply toggling a volatile flag and spinning on the handle because
  * it ensures the task owns the shutdown path and the handle is cleared only after exit.
+ * 
+ * @return true if the task has ended, false if it is still running after the timeout. 
+ * 
+ * @remarks Every task clears its own handle at the end, so do not use the handle in here. It can become invalid at 
+ * any moment. 
  */
-void Motion::request_task_stop(TaskHandle_t& task_handle, std::atomic<bool>& stop_flag, const char* task_name, uint32_t timeout_ms)
+bool Motion::request_task_stop(TaskHandle_t& task_handle, std::atomic<bool>& stop_flag, const char* task_name, uint32_t timeout_ms)
 {
-    if(task_handle == NULL) return;
+    if(task_handle == NULL) return true;
     if(timeout_ms == 0) timeout_ms = Config::Timeouts().task_shutdown_timeout;
 
     stop_flag.store(true, std::memory_order_release);
-    xTaskNotifyGive(task_handle);           // important to unblock a blocked task. Note that the task logic
-                                            // needs to reflect the fact that the unblock might 
-                                            // come from this request and process the stop and exit before
-                                            // normal flow control logic. 
     const uint32_t start_ms = millis();
     while(task_handle != NULL && (millis() - start_ms) < timeout_ms)
     {
-        if(eTaskGetState(task_handle) == eDeleted)
-        {
-            task_handle = NULL;
-            break;
-        }
         vTaskDelay(pdMS_TO_TICKS(10));
     }
 
     if(task_handle != NULL)
     {
         Logger.Info_f(F("... Motion: timed out waiting for %s task to exit; task owns shutdown path and retains control."), task_name);
+        return false;
     }
+    return true;
 }
 
 /**
@@ -699,13 +697,21 @@ bool Motion::claim_manual_feed()
 /**
  * @brief Starts the homing sequence
  * 
- * @param complete - function to call when the homing is complete.
+ * @param complete - function to call when the homing is complete. nullptr to stop instead.
+ * @return false if it should stop, but the task has not ended in time. The motor is off even then. 
  */
-void Motion::home(std::function<void(bool)> complete)
+bool Motion::home(std::function<void(bool)> complete)
 {
     if(this->_homing_task != NULL || complete == nullptr)
     {
-        this->request_task_stop(this->_homing_task, this->_homing_runner_stop_requested, "homingRunner");
+        if(this->_homing_task != NULL)
+        {
+            // switch the motor off right here. The task only notices the request in its next pass. 
+            this->_homing_runner_stop_requested.store(true, std::memory_order_release);
+            digitalWrite(EN_PIN, HIGH);
+        }
+        if(!this->request_task_stop(this->_homing_task, this->_homing_runner_stop_requested, "homingRunner")) return false;
+                                        // the task still runs, and sets the state once it ends.
         if(_state == MOTION_STATE::HOMING) _state = MOTION_STATE::IDLE;
     }
     else
@@ -714,18 +720,27 @@ void Motion::home(std::function<void(bool)> complete)
         TaskArgs* args = new TaskArgs { this, std::move(complete) };
         xTaskCreatePinnedToCore(homing_runner, "homingRunner", MOTION_RUNNER_STACK, args, 1, &_homing_task, 1);
     }
+    return true;
 }
 
 /**
  * @brief Starts the cutting and feeding sequence
  * 
- * @param complete - function to call when the homing is complete.
+ * @param complete - function to call when the homing is complete. nullptr to stop instead.
+ * @return false if it should stop, but the task has not ended in time. The motor is off even then. 
  */
-void Motion::feed(std::function<void(bool)> complete)
+bool Motion::feed(std::function<void(bool)> complete)
 {
     if(this->_cutting_task != NULL || complete == nullptr)
     {
-        this->request_task_stop(this->_cutting_task, this->_cutting_runner_stop_requested, "cuttingRunner");
+        if(this->_cutting_task != NULL)
+        {
+            // switch the motor off right here. The task only notices the request in its next pass, and then stops the blade. 
+            this->_cutting_runner_stop_requested.store(true, std::memory_order_release);
+            digitalWrite(EN_PIN, HIGH);
+        }
+        if(!this->request_task_stop(this->_cutting_task, this->_cutting_runner_stop_requested, "cuttingRunner")) return false;
+                                        // the task still runs, and sets the state once it ends.
         if(_state == MOTION_STATE::FEEDING) _state = MOTION_STATE::IDLE;
     }
     else
@@ -734,6 +749,7 @@ void Motion::feed(std::function<void(bool)> complete)
         TaskArgs* args = new TaskArgs { this, std::move(complete) };
         xTaskCreatePinnedToCore(cutting_runner, "cuttingRunner", MOTION_RUNNER_STACK, args, 1, &_cutting_task, 1);
     }    
+    return true;
 }
 
 /**
@@ -766,8 +782,8 @@ void Motion::homing_runner(void * args)
     _this->_home_limit = is_limit_closed(LIMIT_1_PIN);
                                         // forget the last run. If we are already home, we can skip the homing sequence.
     if(!_this->_home_limit && _this->_ems_state != EMS_STATE::SHUTDOWN) digitalWrite(EN_PIN, LOW);     // enable stepper
-    if(is_limit_closed(LIMIT_1_PIN) || _this->_ems_state == EMS_STATE::SHUTDOWN) digitalWrite(EN_PIN, HIGH);
-                                        // the switch was closed or the emergency stop was pressed in between
+    if(is_limit_closed(LIMIT_1_PIN) || _this->_ems_state == EMS_STATE::SHUTDOWN || _this->_homing_runner_stop_requested.load()) digitalWrite(EN_PIN, HIGH);
+                                        // the switch was closed, or the emergency stop or the button was pressed in between
     if(_this->_status_flag_callback != nullptr) _this->_status_flag_callback(0, 0x02);
     while(!_this->_home_limit && !is_limit_closed(LIMIT_1_PIN))       // also look at the switch itself, in case its interrupt got lost
     {
@@ -892,10 +908,9 @@ void Motion::cutting_runner(void * args)
     _this->_feed_limit = is_limit_closed(LIMIT_2_PIN);
                                         // forget the last run. If we are already at feed limit, we can skip the feeding sequence.
     if(!_this->_feed_limit && _this->_ems_state != EMS_STATE::SHUTDOWN) digitalWrite(EN_PIN, LOW);     // enable stepper
-    if(is_limit_closed(LIMIT_2_PIN) || _this->_ems_state == EMS_STATE::SHUTDOWN) digitalWrite(EN_PIN, HIGH);
-                                        // the switch was closed or the emergency stop was pressed in between
+    if(is_limit_closed(LIMIT_2_PIN) || _this->_ems_state == EMS_STATE::SHUTDOWN || _this->_cutting_runner_stop_requested.load()) digitalWrite(EN_PIN, HIGH);
+                                        // the switch was closed, or the emergency stop or the button was pressed in between
     if(_this->_status_flag_callback != nullptr) _this->_status_flag_callback(0, 0x02);
-    _this->_cutting_runner_stop_requested.store(false, std::memory_order_release);
     if(log_load) Logger.Info(F("SG,ms,hz,raw,smooth,period_ms,diag,blade,read_error,limit,risk"));
     while(!_this->_feed_limit && !is_limit_closed(LIMIT_2_PIN))       // also look at the switch itself, in case its interrupt got lost
     {
@@ -1008,7 +1023,13 @@ void Motion::cutting_runner(void * args)
     if(r != ESP_OK) Logger.Error_f(F("PWM channel pausing failed with 0x%04X"), r);
     _this->_frequency = 0;
 
-    _this->deactivate_blade();   
+    if(_this->get_blade_status() == BLADE_STATE::RUNNING)
+    {
+        // the feed has stopped, so the blade can stop as well. Then wait a little before the callback uses the display, 
+        // because the EMI pulse of the blade can disturb the SPI transactions. 
+        _this->deactivate_blade();
+        vTaskDelay(pdMS_TO_TICKS(250));
+    }
     if(_this->_ems_state == EMS_STATE::SHUTDOWN) 
     {
         Logger.Info(F("...   Cutting task terminated due to EMS shutdown.")); 

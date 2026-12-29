@@ -112,7 +112,6 @@ BaseType_t xTaskCreate(void (*function)(void*), const char* name, uint32_t stack
     UBaseType_t priority, TaskHandle_t* handle);
 void vTaskDelete(TaskHandle_t task);
 void vTaskDelay(TickType_t ticks);
-eTaskState eTaskGetState(TaskHandle_t task);
 UBaseType_t uxTaskGetStackHighWaterMark(TaskHandle_t task);
 BaseType_t xTaskNotifyGive(TaskHandle_t task);
 void vTaskNotifyGiveFromISR(TaskHandle_t task, BaseType_t* woken);
