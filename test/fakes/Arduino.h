@@ -76,6 +76,7 @@ private:
 void pinMode(uint8_t pin, uint8_t mode);
 void digitalWrite(uint8_t pin, uint8_t level);
 int digitalRead(uint8_t pin);
+inline void delayMicroseconds(uint32_t) {}     // code takes no time in the simulation
 #define digitalPinToInterrupt(pin) (pin)
 void attachInterrupt(uint8_t pin, std::function<void(void)> handler, int mode);
 void attachInterruptArg(uint8_t pin, void (*handler)(void*), void* arg, int mode);

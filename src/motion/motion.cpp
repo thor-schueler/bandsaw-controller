@@ -272,35 +272,43 @@ void IRAM_ATTR Motion::stall_isr(void * arg)
 }
 
 /**
+ * @brief Checks if a limit switch is closed. Can be called from an interrupt.
+ * @param pin - LIMIT_1_PIN for home, LIMIT_2_PIN for the feed limit. Both are active low.
+ * 
+ * @remarks Reads twice, so that a spike of a few microseconds does not count as closed. 
+ */
+bool IRAM_ATTR Motion::is_limit_closed(uint8_t pin)
+{
+    assert(pin == LIMIT_1_PIN || pin == LIMIT_2_PIN);
+    if(digitalRead(pin)) return false;
+    delayMicroseconds(LIMIT_CONFIRM_US);
+    return !digitalRead(pin);
+}
+
+/**
  * @brief Event handler watching the stepper limit switches.
  * @param arg - argumnent passed to the handler, expected to be the instance of the calling object and can 
  * be cast to Motion*
+ * 
+ * @remarks There is no debouncing on purpose. A bouncing switch only repeats the stop, but ignoring edges for a while 
+ * can miss the one that matters. The limit flags stay set until the next homing or cutting run, because the contact 
+ * can open again right after the motor has been stopped. 
  */ 
 void IRAM_ATTR Motion::limit_isr(void * arg) 
 {    
-    // debounce limit switch for 250ms
-    volatile static uint32_t last_limit_interrupt_ms = 0;       // Last debounce time volatile 
-
     Motion *_this = reinterpret_cast<Motion *>(arg);
-    const uint32_t currentTime = millis();
+    const bool home = is_limit_closed(LIMIT_1_PIN);
+    const bool feed = is_limit_closed(LIMIT_2_PIN);
+    const bool dir = digitalRead(DIR_PIN);                      // low - towards home, high - towards feed
 
-    if ((currentTime - last_limit_interrupt_ms) < 250) return;  // ignore bounces
-    last_limit_interrupt_ms = currentTime;
-
-    bool hl = digitalRead(LIMIT_1_PIN);                         // home limit - active low
-    bool fl = digitalRead(LIMIT_2_PIN);                         // feed limit - active low
-    bool dir = digitalRead(DIR_PIN);                            // low - towards home, high - towards feed
-
-    if((!hl && !dir) || (!fl && dir))
+    if((home && !dir) || (feed && dir))
     {
-        if(!hl && !dir) _this->_home_limit = true;
-        if(!fl && dir) _this->_feed_limit = true;
         digitalWrite(EN_PIN, HIGH);  // disable Stepper
+        if(home && !dir) _this->_home_limit = true;
+        if(feed && dir) _this->_feed_limit = true;
         if(_this->_status_flag_callback != nullptr) _this->_status_flag_callback(1, 0x02);
     }
-    if(hl) _this->_home_limit = false;
-    if(fl) _this->_feed_limit = false;
-    if(!fl) _this->_blade_stop_requested = true;                // force blade off if feed limit is reached. This is a safety feature to prevent the blade from running when the feed is at the end of travel.
+    if(feed) _this->_blade_stop_requested = true;               // force blade off if feed limit is reached. This is a safety feature to prevent the blade from running when the feed is at the end of travel.
 }
 
 /**
@@ -725,11 +733,13 @@ void Motion::homing_runner(void * args)
 
     Logger.Info_f(F("...   PWM freq: %u"), ledc_get_freq(LEDC_HIGH_SPEED_MODE, LEDC_TIMER_0));
     digitalWrite(DIR_PIN, LOW);         // set direction towards home
-    if(_this->_ems_state != EMS_STATE::SHUTDOWN) digitalWrite(EN_PIN, LOW);     // enable stepper
-    if(_this->_ems_state == EMS_STATE::SHUTDOWN) digitalWrite(EN_PIN, HIGH);    // it was pressed in between
-    _this->limit_isr(_this);            // check if we are already home, if so, we can skip the homing sequence.
+    _this->_home_limit = is_limit_closed(LIMIT_1_PIN);
+                                        // forget the last run. If we are already home, we can skip the homing sequence.
+    if(!_this->_home_limit && _this->_ems_state != EMS_STATE::SHUTDOWN) digitalWrite(EN_PIN, LOW);     // enable stepper
+    if(is_limit_closed(LIMIT_1_PIN) || _this->_ems_state == EMS_STATE::SHUTDOWN) digitalWrite(EN_PIN, HIGH);
+                                        // the switch was closed or the emergency stop was pressed in between
     if(_this->_status_flag_callback != nullptr) _this->_status_flag_callback(0, 0x02);
-    while(_this->_home_limit == false)
+    while(!_this->_home_limit && !is_limit_closed(LIMIT_1_PIN))       // also look at the switch itself, in case its interrupt got lost
     {
         if(_this->_ems_state == EMS_STATE::SHUTDOWN)  break;
         if(_this->_frequency < FREQUENCY_HOME && !startup_complete) 
@@ -848,13 +858,15 @@ void Motion::cutting_runner(void * args)
 
     Logger.Info_f(F("...   PWM freq: %u"), ledc_get_freq(LEDC_HIGH_SPEED_MODE, LEDC_TIMER_0));
     digitalWrite(DIR_PIN, HIGH);        // set direction towards the blade
-    if(_this->_ems_state != EMS_STATE::SHUTDOWN) digitalWrite(EN_PIN, LOW);     // enable stepper
-    if(_this->_ems_state == EMS_STATE::SHUTDOWN) digitalWrite(EN_PIN, HIGH);    // it was pressed in between
-    _this->limit_isr(_this);            // check if we are already at feed limit, if so, we can skip the feeding sequence.
+    _this->_feed_limit = is_limit_closed(LIMIT_2_PIN);
+                                        // forget the last run. If we are already at feed limit, we can skip the feeding sequence.
+    if(!_this->_feed_limit && _this->_ems_state != EMS_STATE::SHUTDOWN) digitalWrite(EN_PIN, LOW);     // enable stepper
+    if(is_limit_closed(LIMIT_2_PIN) || _this->_ems_state == EMS_STATE::SHUTDOWN) digitalWrite(EN_PIN, HIGH);
+                                        // the switch was closed or the emergency stop was pressed in between
     if(_this->_status_flag_callback != nullptr) _this->_status_flag_callback(0, 0x02);
     _this->_cutting_runner_stop_requested.store(false, std::memory_order_release);
     if(log_load) Logger.Info(F("SG,ms,hz,raw,smooth,period_ms,diag,blade,read_error,limit,risk"));
-    while(_this->_feed_limit == false)
+    while(!_this->_feed_limit && !is_limit_closed(LIMIT_2_PIN))       // also look at the switch itself, in case its interrupt got lost
     {
         if(_this->_ems_state == EMS_STATE::SHUTDOWN)  break;
         if(_this->_cutting_runner_stop_requested.load(std::memory_order_acquire))
