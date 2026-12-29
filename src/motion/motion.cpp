@@ -263,12 +263,11 @@ void Motion::request_task_stop(TaskHandle_t& task_handle, std::atomic<bool>& sto
 void IRAM_ATTR Motion::stall_isr(void * arg) 
 {
     Motion *_this = reinterpret_cast<Motion *>(arg);
-    _this->_stall_alert = true;
-    if(_this->_state == MOTION_STATE::FEEDING && _this->_frequency.load() >= FREQUENCY_STALL_MIN && _this->_status_flag_callback != nullptr) 
+    if(_this->_state == MOTION_STATE::FEEDING && _this->_frequency.load() >= FREQUENCY_STALL_MIN) 
     {
-        // only set stallguard flags when stallguard is running during cutting motion. 
-        _this->_status_flag_callback(1, 0x30);
-        _this->_status_flag_callback(0, 0x20);
+        // only when stallguard is running during cutting motion. The cutting task updates the display. 
+        _this->_stall_ms = millis();
+        _this->_stall_alert = true;
     }
 }
 
@@ -815,12 +814,16 @@ void Motion::cutting_runner(void * args)
     bool startup_complete = false;    
     uint32_t samples = 0;
     uint8_t stall_threshold = 0;
-    bool stall_monitored = false;
-    const uint8_t stall_limit_percent = Config::Jobs().stall_limit_percent;
+    uint8_t stall_status = 0;                               // what the display shows: 0x00 - nothing, 0x10 - safe, 0x20 - at risk
+    uint32_t last_loaded_ms = 0;                            // when the load was last too high to clear a stall alert
+    const uint8_t stall_limit_percent = Config::Feeding().stall_limit_percent;
+    const uint8_t stall_clear_percent = std::max(stall_limit_percent, Config::Feeding().stall_clear_percent);
+    const uint32_t stall_clear_time = Config::Feeding().stall_clear_time;
     const bool log_load = Config::Jobs().log_feed_load;     // read once, so that a feed is either logged completely or not at all
 
     Logger.Info(F("... Starting feeding and cutting task"));
     _this->_state = MOTION_STATE::FEEDING;
+    _this->_stall_alert = false;
 
     _this->ensure_driver_configured();
 
@@ -848,7 +851,7 @@ void Motion::cutting_runner(void * args)
     _this->limit_isr(_this);            // check if we are already at feed limit, if so, we can skip the feeding sequence.
     if(_this->_status_flag_callback != nullptr) _this->_status_flag_callback(0, 0x02);
     _this->_cutting_runner_stop_requested.store(false, std::memory_order_release);
-    if(log_load) Logger.Info(F("SG,ms,hz,raw,smooth,period_ms,diag,blade,read_error,limit"));
+    if(log_load) Logger.Info(F("SG,ms,hz,raw,smooth,period_ms,diag,blade,read_error,limit,risk"));
     while(_this->_feed_limit == false)
     {
         if(_this->_ems_state == EMS_STATE::SHUTDOWN)  break;
@@ -878,12 +881,6 @@ void Motion::cutting_runner(void * args)
             _this->_tmc_driver->SGTHRS(threshold);
             stall_threshold = threshold;
         }
-        if(monitor != stall_monitored)
-        {
-            if(_this->_status_flag_callback != nullptr) _this->_status_flag_callback(1, 0x30);
-            if(monitor && _this->_status_flag_callback != nullptr) _this->_status_flag_callback(0, 0x10);
-            stall_monitored = monitor;
-        }
 
         float s = _this->feed_rate_ipm() * 100;
         uint32_t now = millis();
@@ -907,10 +904,27 @@ void Motion::cutting_runner(void * args)
         _this->_cutting_metric = r;
         if(_this->_status_sg_value_callback != nullptr) _this->_status_sg_value_callback(sg_smooth);
 
+        // clear a stall alert once the load has been low for long enough. A failed read counts as loaded.
+        if(!monitor) _this->_stall_alert = false;
+        else if(_this->_stall_alert)
+        {
+            const uint32_t stall_ms = _this->_stall_ms;     // before getting the time, because the next signal can come at any moment
+            const uint32_t t = millis();
+            if(sg_read_error || sg <= threshold * 2 || sg_smooth <= get_unloaded_reading(frequency) * stall_clear_percent / 100) last_loaded_ms = t;
+            if(t - stall_ms >= stall_clear_time && t - last_loaded_ms >= stall_clear_time) _this->_stall_alert = false;
+        }
+        const uint8_t status = !monitor ? 0x00 : _this->_stall_alert ? 0x20 : 0x10;
+        if(status != stall_status)
+        {
+            if(_this->_status_flag_callback != nullptr) _this->_status_flag_callback(1, 0x30);
+            if(status != 0 && _this->_status_flag_callback != nullptr) _this->_status_flag_callback(0, status);
+            stall_status = status;
+        }
+
         if(log_load)
         {
             // sg_result is the full 10 bit value, the chart and the smoothed value are limited to 255.
-            Logger.Info_f(F("SG,%lu,%u,%u,%u,%u,%d,%d,%d,%u"),
+            Logger.Info_f(F("SG,%lu,%u,%u,%u,%u,%d,%d,%d,%u,%d"),
                 static_cast<unsigned long>(now),
                 static_cast<unsigned>(_this->_frequency.load()),
                 static_cast<unsigned>(sg_result),
@@ -919,7 +933,8 @@ void Motion::cutting_runner(void * args)
                 digitalRead(DIAG_PIN),
                 _this->get_blade_status() == BLADE_STATE::RUNNING ? 1 : 0,
                 sg_read_error ? 1 : 0,
-                static_cast<unsigned>(stall_threshold * 2));
+                static_cast<unsigned>(stall_threshold * 2),
+                stall_status == 0x20 ? 1 : 0);
             if(samples++ % LOG_DRIVER_MODE_SAMPLES == 0) _this->log_driver_mode("feed");
         }
 

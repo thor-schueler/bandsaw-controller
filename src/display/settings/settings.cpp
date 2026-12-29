@@ -29,7 +29,7 @@ std::array<setting_screen_t, 6> __screens = {{
     { 3, SETTING_SCREENS::GENERAL, "General", settings_general, 0, 0, Config::General(), settings_variant_t(Config::General()), general_fields, std::size(general_fields), nullptr, nullptr},
     { 4, SETTING_SCREENS::JOBS, "Jobs", settings_jobs, 0, 1, Config::Jobs(), settings_variant_t(Config::Jobs()), jobs_fields, std::size(jobs_fields), nullptr, nullptr},
     { 5, SETTING_SCREENS::TIMEOUTS, "Timeouts", settings_timeouts, 0, 2, Config::Timeouts(), settings_variant_t(Config::Timeouts()), timeout_fields, std::size(timeout_fields), nullptr, nullptr},
-    { 6, SETTING_SCREENS::INVALID, "", nullptr, 0, 0, dummy, dummy, nullptr, 0, nullptr, nullptr},
+    { 6, SETTING_SCREENS::DYNAMIC_FEEDING, "Dynamic Feeding", settings_dynamic_feeding, 1, 0, Config::Feeding(), settings_variant_t(Config::Feeding()), feeding_fields, std::size(feeding_fields), nullptr, nullptr},
     { 7, SETTING_SCREENS::INVALID, "", nullptr, 0, 0, dummy, dummy, nullptr, 0, nullptr, nullptr},
     { 8, SETTING_SCREENS::INVALID, "", nullptr, 0, 0, dummy, dummy, nullptr, 0, nullptr, nullptr}
 }};
@@ -88,6 +88,7 @@ void Display::toggle_settings(bool force_on)
                 {
                     case SETTING_SCREENS::GENERAL: _s.new_settings = settings_variant_t(Config::General()); break;
                     case SETTING_SCREENS::JOBS: _s.new_settings = settings_variant_t(Config::Jobs()); break;
+                    case SETTING_SCREENS::DYNAMIC_FEEDING: _s.new_settings = settings_variant_t(Config::Feeding()); break;
                     case SETTING_SCREENS::TIMEOUTS: _s.new_settings = settings_variant_t(Config::Timeouts()); break;
                     default:
                         _s.new_settings = _s.settings;
@@ -336,6 +337,7 @@ void Display::default_settings(uint8_t gpio, const char*)
         settings_t* def = nullptr;
         if(s.section == SETTING_SCREENS::GENERAL) def = new general_settings_t();
         if(s.section == SETTING_SCREENS::JOBS) def = new job_settings_t();
+        if(s.section == SETTING_SCREENS::DYNAMIC_FEEDING) def = new feeding_settings_t();
         if(s.section == SETTING_SCREENS::TIMEOUTS) def = new timeout_settings_t();
         if(def != nullptr)
         {

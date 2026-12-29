@@ -230,7 +230,7 @@ TEST_SUITE("cutting")
 
     TEST_CASE("the stall limit can be changed in the settings")
     {
-        store_settings<job_settings_t>("jobs", [](auto& s) { s.stall_limit_percent = 50; });
+        store_settings<feeding_settings_t>("feeding", [](auto& s) { s.stall_limit_percent = 50; });
         Saw saw;
         REQUIRE(start_cut(saw));
         saw.run_ms(3000);
@@ -268,16 +268,16 @@ TEST_SUITE("cutting")
         driver.load = 900;                      // more than the chart can show
         REQUIRE(start_cut(saw));
         saw.run_ms(3000);
-        CHECK(saw.logged_lines("SG,ms,hz,raw,smooth,period_ms,diag,blade,read_error,limit").size() == 1);
+        CHECK(saw.logged_lines("SG,ms,hz,raw,smooth,period_ms,diag,blade,read_error,limit,risk").size() == 1);
         const auto lines = saw.logged_lines("SG,");
         CHECK(lines.size() == doctest::Approx(61).epsilon(0.05));       // 20 per second
         CAPTURE(lines.back());
-        CHECK(lines.back().find(",400,900,255,50,0,1,0,70") != std::string::npos);
+        CHECK(lines.back().find(",400,900,255,50,0,1,0,70,0") != std::string::npos);
         CHECK(saw.logged_lines("MODE,feed,spread_flag=1,spread_pin=0,stealth=0,error=0").size() == 2);
 
         driver.is_disconnected = true;
         saw.run_ms(2100);
-        CHECK(saw.logged_lines("SG,").back().find(",400,0,0,50,0,1,1,70") != std::string::npos);
+        CHECK(saw.logged_lines("SG,").back().find(",400,0,0,50,0,1,1,70,0") != std::string::npos);
         CHECK(saw.logged_lines("error=1").size() == 1);
     }
 

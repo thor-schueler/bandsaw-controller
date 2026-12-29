@@ -33,7 +33,8 @@ bool read_config_section(const char* name, T& s)
     Preferences prefs;
     prefs.begin("config", true);
     size_t len = prefs.getBytesLength(name); 
-    if (len != sizeof(T)) Logger.Error_f(F("Length of settings section %s is incorrect. Expecting %u, got %u."), name, sizeof(T), len);
+    if (len == 0) Logger.Info_f(F("Settings section %s has not been saved yet. Using the defaults."), name);        // new controller or new section
+    else if (len != sizeof(T)) Logger.Error_f(F("Length of settings section %s is incorrect. Expecting %u, got %u."), name, sizeof(T), len);
     else
     {
         prefs.getBytes(name, &temp, sizeof(T));
@@ -140,10 +141,12 @@ void Config::load()
 {
     read_config_section("general", general);
     read_config_section("jobs", jobs);
+    read_config_section("feeding", feeding);
     read_config_section("timeouts", timeouts);
 
     sanitize_section("general", general, general_fields);
     sanitize_section("jobs", jobs, jobs_fields);
+    sanitize_section("feeding", feeding, feeding_fields);
     sanitize_section("timeouts", timeouts, timeout_fields);
 }
 
@@ -154,12 +157,14 @@ void Config::store()
 {
     this->general.crc = calculate_crc(this->general);
     this->jobs.crc = calculate_crc(this->jobs);
+    this->feeding.crc = calculate_crc(this->feeding);
     this->timeouts.crc = calculate_crc(this->timeouts);
 
     Preferences prefs;
     prefs.begin("config", false);
     prefs.putBytes("general", &general, sizeof(general));
     prefs.putBytes("jobs", &jobs, sizeof(jobs));
+    prefs.putBytes("feeding", &feeding, sizeof(feeding));
     prefs.putBytes("timeouts", &timeouts, sizeof(timeouts));
     prefs.end();
 }
@@ -172,6 +177,7 @@ void Config::print()
     if(Config::_instance == nullptr) Config::_instance = new Config();
     print_section("General", Config::General(), general_fields);
     print_section("Jobs", Config::Jobs(), jobs_fields);
+    print_section("Dynamic Feeding", Config::Feeding(), feeding_fields);
     print_section("Timeouts", Config::Timeouts(), timeout_fields);
     if(!Config::_instance->_loaded) Logger.Info("WARNING: configuration has not been loaded!");
 }

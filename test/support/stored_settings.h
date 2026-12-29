@@ -12,7 +12,7 @@
 /**
  * @brief Puts settings into the settings memory, like an earlier run of the controller would have. Do this before
  * creating the saw.
- * @param section - "general", "jobs" or "timeouts"
+ * @param section - "general", "jobs", "feeding" or "timeouts"
  * @param change - changes the default settings
  */
 template<typename T, typename F>

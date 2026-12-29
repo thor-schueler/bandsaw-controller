@@ -8,6 +8,7 @@
 static void open_general(Saw& saw) { saw.tap_settings(); saw.tap(135, 135); }
 static void open_jobs(Saw& saw) { saw.tap_settings(); saw.tap(220, 135); }
 static void open_timeouts(Saw& saw) { saw.tap_settings(); saw.tap(305, 135); }
+static void open_dynamic_feeding(Saw& saw) { saw.tap_settings(); saw.tap(135, 210); }
 static void tap_first(Saw& saw) { saw.tap(150, 105); }      // the first setting in a section
 static void tap_second(Saw& saw) { saw.tap(150, 165); }
 static void tap_defaults(Saw& saw) { saw.tap_line(0); }
@@ -308,6 +309,30 @@ TEST_SUITE("settings screen")
         saw.run_ms(500);
         CHECK(sim.restarts == 0);
         CHECK(saw.shows_emergency());
+    }
+
+    TEST_CASE("the dynamic feeding settings can be changed and saved")
+    {
+        Saw saw;
+        saw.tap_settings();
+        CHECK(saw.shows(settings_dynamic_feeding, 88 + 8, 95 + 8 + 75, 59, 59));
+        tap_return(saw);
+        open_dynamic_feeding(saw);
+        CHECK(saw.shows(" - Dynamic Feeding"));
+        CHECK(saw.shows("Stall Limit Percent"));
+        CHECK(saw.shows("70"));
+        CHECK(saw.shows("85"));
+        CHECK(saw.shows("2000"));
+        saw.tap(315, 105);
+        saw.turn_wheel(1);
+        CHECK(saw.shows("75"));
+        tap_save(saw);
+        CHECK(stored_settings<feeding_settings_t>("feeding").stall_limit_percent == 75);
+        CHECK(Config::Feeding().stall_limit_percent == 75);
+        tap_defaults(saw);
+        tap_save(saw);
+        CHECK(stored_settings<feeding_settings_t>("feeding").stall_limit_percent == 70);
+        CHECK(stored_settings<feeding_settings_t>("feeding").stall_clear_time == 2000);
     }
 
     TEST_CASE("only the general settings have the restart button")

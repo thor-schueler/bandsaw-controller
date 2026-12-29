@@ -461,7 +461,8 @@ class Motion
         std::atomic<bool> _speed_monitor_stop_requested{false};
         std::atomic<bool> _manual_feed_runner_stop_requested{false};
         std::atomic<bool> _cutting_runner_stop_requested{false};
-        volatile bool _stall_alert = false;
+        volatile bool _stall_alert = false;             // set by the driver's stall signal, cleared by the cutting task
+        volatile uint32_t _stall_ms = 0;                // time of the last stall signal
         volatile float _manual_speed = 0;        
         volatile uint32_t _last_wheel_click = 0;
         volatile bool _blade_stop_requested = false;

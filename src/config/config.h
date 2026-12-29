@@ -54,6 +54,7 @@ typedef struct SETTINGS
 struct GENERAL_SETTINGS;
 struct TIMEOUT_SETTINGS;
 struct JOB_SETTINGS;
+struct FEEDING_SETTINGS;
 
 /*
  * Field definitions: X(settings_type, member_type, name, default, min, max, step)
@@ -72,13 +73,20 @@ struct JOB_SETTINGS;
 #define TIMEOUT_FIELDS(X) \
     X(TIMEOUT_SETTINGS, uint16_t, task_shutdown_timeout , 2000, 1500, 10000, 100) 
 
-/*
- * stall_limit_percent: a load reading at or below this share of the reading without load is a stall risk.
- */
 #define JOBS_FIELDS(X) \
     X(JOB_SETTINGS, bool, use_task_for_manual_feeding, false, 0, 1, 1) \
-    X(JOB_SETTINGS, bool, log_feed_load, false, 0, 1, 1) \
-    X(JOB_SETTINGS, uint8_t, stall_limit_percent, 70, 30, 90, 5)
+    X(JOB_SETTINGS, bool, log_feed_load, false, 0, 1, 1)
+
+/*
+ * All percentages are shares of the load reading without stock at the same feed speed. A lower reading means more load.
+ * stall_limit_percent: a reading at or below this is a stall risk.
+ * stall_clear_percent: the smoothed reading has to stay above this before the warning goes away. Never less than the limit.
+ * stall_clear_time (ms): for how long.
+ */
+#define FEEDING_FIELDS(X) \
+    X(FEEDING_SETTINGS, uint8_t, stall_limit_percent, 70, 30, 90, 5) \
+    X(FEEDING_SETTINGS, uint8_t, stall_clear_percent, 85, 40, 95, 5) \
+    X(FEEDING_SETTINGS, uint16_t, stall_clear_time, 2000, 500, 10000, 500)
 
 /**
  * Stores general settings
@@ -108,22 +116,33 @@ typedef struct JOB_SETTINGS : SETTINGS
 {
     JOBS_FIELDS(DECLARE)
 
-    uint8_t reserved[61] = {};
+    uint8_t reserved[62] = {};
         // when adding new settings, remember to lower the dimension of the reserved 
         // array by the number of bytes of the new settings added to keep 
         // the overall size the same
 } job_settings_t;
 
+typedef struct FEEDING_SETTINGS : SETTINGS
+{
+    FEEDING_FIELDS(DECLARE)
+
+    uint8_t reserved[60] = {};
+        // when adding new settings, remember to lower the dimension of the reserved 
+        // array by the number of bytes of the new settings added to keep 
+        // the overall size the same
+} feeding_settings_t;
+
 #undef DECLARE
 
 // a section with a different size is rejected when loading, which resets all of its settings.
-static_assert(sizeof(general_settings_t) == 76 && sizeof(timeout_settings_t) == 80 && sizeof(job_settings_t) == 76, "The size of a settings section must not change");
+static_assert(sizeof(general_settings_t) == 76 && sizeof(timeout_settings_t) == 80 && sizeof(job_settings_t) == 76 && sizeof(feeding_settings_t) == 76, "The size of a settings section must not change");
 
 #define CHECK_LIMITS(settings_type, member_type, name, value, min_value, max_value, step_size) \
     static_assert((min_value) <= static_cast<uint32_t>(value) && static_cast<uint32_t>(value) <= (max_value) && (step_size) > 0 && (max_value) <= std::numeric_limits<member_type>::max(), "Invalid limits for setting " #name);
 GENERAL_FIELDS(CHECK_LIMITS)
 TIMEOUT_FIELDS(CHECK_LIMITS)
 JOBS_FIELDS(CHECK_LIMITS)
+FEEDING_FIELDS(CHECK_LIMITS)
 #undef CHECK_LIMITS
 
 #define FIELD(settings_type, member_type, name, value, min_value, max_value, step_size) {#name, offsetof(settings_type, name), sizeof(member_type), FIELD_##member_type, FIELD_##member_type##_FORMAT, min_value, max_value, step_size},
@@ -140,6 +159,11 @@ inline field_info_t timeout_fields[] =
 inline field_info_t jobs_fields[] =
 {
     JOBS_FIELDS(FIELD)
+};
+
+inline field_info_t feeding_fields[] =
+{
+    FEEDING_FIELDS(FIELD)
 };
 
 #undef FIELD
@@ -161,6 +185,11 @@ class Config
          * @brief Gets the Job related settings
          */
         static job_settings_t& Jobs() { if(_instance == nullptr) _instance = new Config(); return _instance->jobs; }
+
+        /**
+         * @brief Gets the settings for dynamic feeding
+         */
+        static feeding_settings_t& Feeding() { if(_instance == nullptr) _instance = new Config(); return _instance->feeding; }
 
         /**
          * Gets the Timeout settings
@@ -213,6 +242,7 @@ class Config
 
         general_settings_t general;
         job_settings_t jobs;
+        feeding_settings_t feeding;
         timeout_settings_t timeouts;
         bool _loaded = false;
 
