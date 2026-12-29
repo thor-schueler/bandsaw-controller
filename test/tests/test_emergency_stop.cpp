@@ -143,8 +143,7 @@ TEST_SUITE("emergency stop")
         CHECK(saw.shows_emergency());
     }
 
-    // Known issue: the cut still reports that it has completed.
-    TEST_CASE("the message about the cut does not cover the emergency screen" * doctest::should_fail())
+    TEST_CASE("the message about the cut does not cover the emergency screen")
     {
         Saw saw;
         saw.press(Button::Feed);
@@ -216,8 +215,7 @@ TEST_SUITE("emergency stop")
         CHECK(saw.is_moving());
     }
 
-    // Known issue: homing still reports that it has completed.
-    TEST_CASE("the message about homing does not cover the emergency screen" * doctest::should_fail())
+    TEST_CASE("the message about homing does not cover the emergency screen")
     {
         Saw saw;
         saw.press(Button::Home);
@@ -337,8 +335,7 @@ TEST_SUITE("emergency stop")
         CHECK(saw.is_blade_on());
     }
 
-    // Known issue: nothing is drawn until the question is answered, and then the main screen covers it.
-    TEST_CASE("the emergency screen replaces a question" * doctest::should_fail())
+    TEST_CASE("the emergency screen replaces a question")
     {
         Saw saw;
         saw.tap_settings();
@@ -351,5 +348,46 @@ TEST_SUITE("emergency stop")
         saw.tap_proceed();
         saw.run_ms(1000);
         CHECK(saw.shows_emergency());
+        saw.set_emergency_stop(false);
+        saw.run_ms(1000);
+        CHECK(saw.shows(Button::Feed, Tab::Off));   // the main screen
+        saw.press(Button::Start);
+        saw.run_ms(800);
+        CHECK(saw.is_blade_on());
+    }
+
+    TEST_CASE("the emergency screen replaces the question about the alerts")
+    {
+        Saw saw;
+        saw.press(Button::Start);
+        saw.run_ms(800);
+        saw.press(Button::Home);                // adds an alert
+        saw.press(Button::Start);
+        saw.run_ms(4000);
+        saw.tap_alerts();
+        saw.tap_line(3);
+        saw.tap_line(0);
+        REQUIRE(saw.shows_dialog());
+        saw.set_emergency_stop(true);
+        saw.run_ms(1000);
+        CHECK(saw.shows_emergency());
+        saw.set_emergency_stop(false);
+        saw.run_ms(1000);
+        saw.tap_alerts();
+        CHECK(saw.shows("Cannot start homing"));    // still there
+    }
+
+    TEST_CASE("a message that is on the screen does not disturb the emergency screen")
+    {
+        Saw saw;
+        saw.press(Button::Start);
+        saw.run_ms(800);
+        saw.press(Button::Home);                // shows a message
+        saw.set_emergency_stop(true);
+        for(int i = 0; i < 50; i++)
+        {
+            saw.run_ms(100);
+            if(i > 5) CHECK(saw.shows_emergency());
+        }
     }
 }

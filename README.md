@@ -334,8 +334,8 @@ Auto, so they started with the blade.
 1. Set coolant and air to On or Auto if you want them.
 2. Touch **Feed** or press its button. The blade starts first, then the carriage feeds toward it.
 3. Turn the handwheel to change the feed rate. Each click changes it by about 0.02 IPM.
-4. At the feed limit, the feed and blade stop. The chart stays on the screen. Press Feed again to
-   return to manual mode.
+4. At the feed limit, the feed and blade stop, and a message says that the cut is complete. The chart
+   stays on the screen. Press Feed again to return to manual mode.
 
 To stop a cut early, press **Feed** again. The Blade button is ignored during a cut.
 
@@ -523,10 +523,6 @@ simulation. They have not been confirmed on the machine.
 
 **Other**
 
-- Homing always ends with "Homing completed successfully", even when it was stopped early.
-- A finished cut is sometimes reported as "already at feed limit".
-- Messages about a finished cut or homing, or a confirmation, can cover part of the emergency screen.
-- A message can disappear early if another one was shown within the last few seconds.
 - **Defaults** does not update the numbers and check boxes of an open section.
 - Moving a switch while the settings are open draws its button over them.
 - The driver mode during a cut is not confirmed. The code asks the TMC2209 for SpreadCycle, while its

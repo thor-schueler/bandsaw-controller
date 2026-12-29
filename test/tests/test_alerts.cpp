@@ -224,8 +224,7 @@ TEST_SUITE("alerts")
         CHECK(saw.shows("There are no alerts"));
     }
 
-    // Known issue: the timer of the first message also removes the second one.
-    TEST_CASE("a message stays for 3 seconds even if there was another one before" * doctest::should_fail())
+    TEST_CASE("a message stays for 3 seconds even if there was another one before")
     {
         Saw saw;
         saw.press(Button::Start);

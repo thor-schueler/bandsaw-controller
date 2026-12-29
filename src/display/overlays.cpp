@@ -79,12 +79,13 @@ void Display::feeds_and_speeds_overlay(bool active, float speed, bool monitor, s
  * 
  * @param active - true to activate the EMS overlay, false to deactivate it.
  * @param speed - the speed (expected in IPM) 
+ * @return false if there was not enough memory to draw it
  */
-void Display::fas_overlay(bool active, float speed)
+bool Display::fas_overlay(bool active, float speed)
 {
     LGFX_Sprite overlay(this);
     overlay.setColorDepth(16);
-    overlay.createSprite(127, 143);
+    if(overlay.createSprite(127, 143) == nullptr) return false;
     overlay.fillSprite(TFT_BLACK);
     if(active) 
     {
@@ -107,6 +108,7 @@ void Display::fas_overlay(bool active, float speed)
         xSemaphoreGive(this->_display_mutex);
     }
     overlay.deleteSprite();
+    return true;
 }
 
 /**
@@ -120,6 +122,7 @@ void Display::fas_overlay(bool active, float speed)
  */
 void Display::actions_overlay(bool active, const uint16_t* image, size_t image_size, String title, const uint16_t* bg)
 {
+    if(this->_screen == SCREENS::EMS) return;
     LGFX_Sprite overlay(this);
     overlay.setColorDepth(16);
     overlay.createSprite(127, 70);

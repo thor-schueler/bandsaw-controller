@@ -107,8 +107,14 @@ void Display::toggle_settings(bool force_on)
                 // we need to get a semaphore here because dialog accesses the SPI infrastructure
                 // independent of display and while dialog as its own mutex management, we need to
                 // ensure that no other process can grab the display mutex while we show the dialog.... 
-                diag_res = d.show("Discard changes and exit?");
+                diag_res = d.show("Discard changes and exit?", &this->_is_emergency);
                 xSemaphoreGive(this->_display_mutex);
+            }
+            if(this->_is_emergency.load())
+            {
+                // the emergency screen is next. The changes are still there when the settings are opened again. 
+                __current_screen = SETTING_SCREENS::INVALID;
+                return;
             }
 
             if(diag_res)
@@ -393,7 +399,7 @@ bool Display::process_restart_request()
     if (xSemaphoreTake(this->_display_mutex, portMAX_DELAY) == pdTRUE)
     {
         // same as for the other dialogs: nothing else can use the display while it is open. 
-        diag_res = d.show(__needs_saving ? "Discard changes and restart?" : "Restart the controller?");
+        diag_res = d.show(__needs_saving ? "Discard changes and restart?" : "Restart the controller?", &this->_is_emergency);
         xSemaphoreGive(this->_display_mutex);
     }
     if(diag_res)
@@ -403,7 +409,7 @@ bool Display::process_restart_request()
         ESP.restart();
     }
 
-    if(this->_screen == SCREENS::SETTINGS)      // the emergency stop could have been pressed in the meantime.
+    if(this->_screen == SCREENS::SETTINGS && !this->_is_emergency.load())      // the emergency stop could have been pressed in the meantime.
     {
         this->toggle_settings(true);
         this->draw_settings_detail(3, "");

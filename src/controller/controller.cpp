@@ -94,7 +94,10 @@ void Controller::begin()
         this->_display->start_feed_animation([this](){ return this->_motion->feed_rate_ipm(); });
     }
 
-    this->_inputs->register_emergency_callback([this](){ this->_motion->manage_ems_state(LOW); });
+    this->_inputs->register_emergency_callback([this](){ 
+        this->_motion->manage_ems_state(LOW); 
+        this->_display->set_emergency(true);        // closes an open question and keeps messages off the emergency screen
+    });
     this->_inputs->register_wheel_callback([this](int dir, int steps){ _motion->process_wheel_movement(dir, steps);});
     this->_inputs->register_wheel_callback([this](int dir, int steps){ _display->process_alerts_wheel_movement(dir, steps);});
     this->_inputs->register_wheel_callback([this](int dir, int steps){ _display->process_settings_wheel_movement(dir, steps);});
@@ -143,6 +146,8 @@ void Controller::clear_alerts(uint8_t gpio, const char* command)
  */
 void Controller::view_alerts(uint8_t gpio, const char* command)
 {
+    const uint32_t ems_count = this->_motion->get_ems_count();
+            // to notice an emergency stop while a question is open or the screen is being drawn.
     if(!this->_inputs->digitalReadEx(EXT_GPIO_EMS)) return;
             // do nothing when EMS (active low) is active. 
     if(this->_motion->get_state() == MOTION_STATE::HOMING)
@@ -170,6 +175,7 @@ void Controller::view_alerts(uint8_t gpio, const char* command)
         // switch to alert view
         //
         this->_display->toggle_alerts();
+        if(this->_motion->get_ems_count() != ems_count) return;     // EMS_change takes care of the display
         if(this->_motion->get_state() != MOTION_STATE::LOCKED) this->_motion->lock();
         else
         {
@@ -201,6 +207,8 @@ void Controller::view_alerts(uint8_t gpio, const char* command)
  */
 void Controller::view_settings(uint8_t gpio, const char* command)
 {
+    const uint32_t ems_count = this->_motion->get_ems_count();
+            // to notice an emergency stop while a question is open or the screen is being drawn.
     if(!this->_inputs->digitalReadEx(EXT_GPIO_EMS)) return;
             // do nothing when EMS (active low) is active.
 
@@ -226,6 +234,7 @@ void Controller::view_settings(uint8_t gpio, const char* command)
     if(gpio == 2 || gpio == 16)
     {
         this->_display->toggle_settings();
+        if(this->_motion->get_ems_count() != ems_count) return;     // EMS_change takes care of the display
             //
             // switch to settings view
             // this will also set current screen appropriately.
@@ -452,29 +461,26 @@ void Controller::toggle_feed(uint8_t gpio, const char* command)
         if(this->_motion->get_ems_count() != ems_count) return;
         this->_display->feeds_and_speeds_overlay(true, this->_motion->feed_rate_ipm(), true, [this](){ return this->_motion->feed_rate_ipm(); });
         this->_display->start_cutting_chart([this](){ return _motion->get_cutting_metric(); });
-        this->_motion->feed([this, gpio](bool user_initiated){ 
+        this->_motion->feed([this, gpio](run_result_t result){ 
+            if(result == RUN_RESULT::EMERGENCY)
+            {
+                this->_display->cutting_complete(false);        // EMS_change takes care of the rest of the display
+                return;
+            }
             this->_display->set_button_tab(EXT_GPIO_START_PIN, this->_motion->get_blade_status() == BLADE_STATE::STOPPED ? TOUCH_TAB_STATE::OFF : TOUCH_TAB_STATE::ON);
-            if(user_initiated)
+            if(result == RUN_RESULT::COMPLETED)
             {
-                if(this->_motion->is_feed_limit())
-                {
-                    // feed was engaged at limit, otherwise we would not be in this branch. 
-                    this->_display->show_toast("Cannot engage feeding when already at feed limit.");
-                    this->_display->cutting_complete(false);
-                }
-                else
-                {
-                    this->_display->cutting_complete(); 
-                }
-                this->_display->set_button_tab(gpio, TOUCH_TAB_STATE::OFF); 
-                this->_display->set_workarea_title(nullptr, 0, "");
-                vTaskDelay(pdMS_TO_TICKS(200));
-                this->_display->start_feed_animation([this](){ return this->_motion->feed_rate_ipm(); });
-            }
-            else
-            {
+                // the chart stays on the screen until feed is pressed again.
                 this->_display->suspend_cutting_chart(true);
+                this->_display->show_toast(F("Automated cutting completed successfully."), false);
+                return;
             }
+            if(result == RUN_RESULT::AT_LIMIT) this->_display->show_toast("Cannot engage feeding when already at feed limit.");
+            this->_display->cutting_complete(false);
+            this->_display->set_button_tab(gpio, TOUCH_TAB_STATE::OFF); 
+            this->_display->set_workarea_title(nullptr, 0, "");
+            vTaskDelay(pdMS_TO_TICKS(200));
+            this->_display->start_feed_animation([this](){ return this->_motion->feed_rate_ipm(); });
         });
     }
     else if(this->_motion->get_state() == MOTION_STATE::FEEDING)
@@ -609,7 +615,9 @@ void Controller::EMS_change(uint8_t gpio, const char* command)
     while(!this->_inputs->digitalReadEx(gpio) || this->_motion->manage_ems_state(HIGH, ems_count) == EMS_STATE::SHUTDOWN);
 
     this->_is_emergency_shown = false;
+    this->_display->set_emergency(false);
     this->_display->ems_overlay(false);
+    if(this->_motion->get_ems_state() == EMS_STATE::SHUTDOWN) this->_display->set_emergency(true);      // pressed again just now
     this->manage_coolant(EXT_GPIO_LUBE_AUTO, "");       // force re-evaluation of coolant state
     this->manage_air(EXT_GPIO_AIR_AUTO, "");            // force re-evaluation of air state
     this->manage_lights(EXT_GPIO_LIGHT_COLD, "");       // force re-evaluation of light state
@@ -681,8 +689,9 @@ void Controller::home(uint8_t gpio, const char* command)
         this->_display->set_workarea_title(homing_title, homing_title_size, "");
         this->_display->feeds_and_speeds_overlay(true, this->_motion->feed_rate_ipm(), true, [this](){ return this->_motion->feed_rate_ipm(); });
         this->_display->start_homing_animation();
-        this->_motion->home([this](bool){ 
-            this->_display->homing_complete(); 
+        this->_motion->home([this](run_result_t result){ 
+            this->_display->homing_complete(result == RUN_RESULT::COMPLETED || result == RUN_RESULT::AT_LIMIT); 
+            if(result == RUN_RESULT::EMERGENCY) return;         // EMS_change takes care of the rest of the display
             this->_display->set_workarea_title(nullptr, 0, "");
             vTaskDelay(pdMS_TO_TICKS(200));
             this->_display->start_feed_animation([this](){ return this->_motion->feed_rate_ipm(); });
