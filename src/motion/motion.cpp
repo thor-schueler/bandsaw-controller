@@ -1,6 +1,7 @@
 // Copyright (c) Thor Schueler. All rights reserved.
 // SPDX-License-Identifier: MIT
 
+#include <cassert>
 #include "motion.h"
 #include "src/config/config.h"
 
