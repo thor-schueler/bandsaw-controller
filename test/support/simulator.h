@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: MIT
 
 #pragma once
+#include <array>
 #include <cstdint>
 #include <functional>
 #include <map>
@@ -89,6 +90,11 @@ public:
 
     // display and touch screen
     const lgfx::LGFX_Device* screen = nullptr;
+    /**
+     * @brief The free memory for sprites. A sprite needs a single block. These are the largest free blocks of the ESP32
+     * after homing once, measured in an emulator, plus the sprites that always exist.
+     */
+    std::array<size_t, 3> free_heap_blocks = { 36000, 36852, 110580 };
     int screen_starts = 0;                      // how often it was initialized
     bool is_touched = false;
     uint16_t touch_x = 0;

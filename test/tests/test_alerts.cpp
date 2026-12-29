@@ -126,8 +126,7 @@ TEST_SUITE("alerts")
         CHECK(saw.shows("Page 1/2"));
     }
 
-    // Known issue: a full last page is counted as if there was one more.
-    TEST_CASE("six alerts fit on one page" * doctest::should_fail())
+    TEST_CASE("six alerts fit on one page")
     {
         Saw saw;
         add_alerts(saw, 6);
@@ -145,6 +144,29 @@ TEST_SUITE("alerts")
         CHECK(saw.shows("Page 4/4"));
         saw.turn_wheel(10);
         CHECK(saw.shows("Cannot"));
+    }
+
+    TEST_CASE("the page is drawn again after the question")
+    {
+        Saw saw;
+        add_alerts(saw, 2);
+        saw.tap_alerts();
+        saw.tap_line(0);
+        saw.run_ms(300);
+        REQUIRE(saw.shows_dialog());
+        saw.tap_cancel();
+        saw.run_ms(300);
+        CHECK(saw.shows("Cannot start homing"));
+        CHECK(saw.shows("Page 1/1"));
+        CHECK(saw.shows(alerts_controls, 353, 58, 127, 143));
+
+        saw.tap_line(0);
+        saw.run_ms(300);
+        REQUIRE(saw.shows_dialog());
+        saw.tap_proceed();
+        saw.run_ms(300);
+        CHECK(saw.shows("There are no alerts"));
+        CHECK(saw.shows(alerts_controls, 353, 58, 127, 143));
     }
 
     TEST_CASE("clearing the alerts asks first")

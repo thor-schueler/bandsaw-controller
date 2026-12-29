@@ -50,30 +50,33 @@ bool Dialog::show(const char *message)
     this->_showing.store(true);
     this->_request_exit.store(false);
     
-    if(this->_sprite.getBuffer() == nullptr) this->_sprite.createSprite(D_WIDTH, SPRITE_H);        
+    if(this->_sprite.getBuffer() == nullptr && this->_sprite.createSprite(D_WIDTH, SPRITE_H) == nullptr)
+    {
+        // Do not wait for an answer to a question that nobody can see.
+        Logger.Error(F("Not enough memory to show a confirmation."));
+        this->_showing.store(false);
+        return false;
+    }
     for(uint8_t i=0; i< (D_HEIGHT/SPRITE_H); i++)
     {
+        // draw everything in each strip. What is outside of it is cut off.
+        const int top = i * SPRITE_H;
         this->_sprite.fillSprite(TFT_BLACK);
-        this->_sprite.pushImage(0, 0, D_WIDTH, SPRITE_H, (lgfx::rgb565_t*)(dialog_sprite + D_WIDTH * SPRITE_H * i));
-        if(i == 1)
-        {
-            this->_sprite.setTextSize(1);
-            this->_sprite.setTextColor(TFT_WHITE, TFT_BLACK);
-            this->_sprite.setFont(&fonts::FreeSans12pt7b);
-            this->draw_wrapped_text(this->_sprite, message, 50, 0, D_WIDTH - 50 -20);
-        }
-        if((i+1) * SPRITE_H >= D_HEIGHT)
-        {
-            this->_sprite.pushImage(PROCEED_X, PROCEED_Y - i * SPRITE_H, PROCEED_W, PROCEED_H, (lgfx::rgb565_t*)proceed_sprite);
-            this->_sprite.pushImage(CANCEL_X, CANCEL_Y - i * SPRITE_H, CANCEL_W, CANCEL_H, (lgfx::rgb565_t*)cancel_sprite);
-        }
+        this->_sprite.pushImage(0, 0, D_WIDTH, SPRITE_H, (lgfx::rgb565_t*)(dialog_sprite + D_WIDTH * top));
+        this->_sprite.setTextSize(1);
+        this->_sprite.setTextColor(TFT_WHITE, TFT_BLACK);
+        this->_sprite.setFont(&fonts::FreeSans12pt7b);
+        this->draw_wrapped_text(this->_sprite, message, 50, MESSAGE_Y - top, D_WIDTH - 50 -20);
+        this->_sprite.pushImage(PROCEED_X, PROCEED_Y - top, PROCEED_W, PROCEED_H, (lgfx::rgb565_t*)proceed_sprite);
+        this->_sprite.pushImage(CANCEL_X, CANCEL_Y - top, CANCEL_W, CANCEL_H, (lgfx::rgb565_t*)cancel_sprite);
         if (xSemaphoreTake(this->_mutex, portMAX_DELAY) == pdTRUE)
         { 
-            this->_sprite.pushSprite(SHOW_X, SHOW_Y + i* SPRITE_H);
+            this->_sprite.pushSprite(SHOW_X, SHOW_Y + top);
             this->_sprite.waitDMA();
             xSemaphoreGive(this->_mutex);
         }
     }
+    this->_sprite.deleteSprite();           // the caller needs the memory to draw its screen again.
 
     bool should_break = false;
     while(!this->_request_exit.load() && !should_break)
@@ -95,15 +98,10 @@ bool Dialog::show(const char *message)
         }
     }
 
-    this->_sprite.fillSprite(TFT_BLACK);
-    for(uint8_t i=0; i< (D_HEIGHT/SPRITE_H); i++)
+    if (xSemaphoreTake(this->_mutex, portMAX_DELAY) == pdTRUE)
     {
-        if (xSemaphoreTake(this->_mutex, portMAX_DELAY) == pdTRUE)
-        {
-            this->_sprite.pushSprite(SHOW_X, SHOW_Y + i * SPRITE_H);
-            this->_sprite.waitDMA();
-            xSemaphoreGive(this->_mutex);
-        }
+        this->_parent->fillRect(SHOW_X, SHOW_Y, D_WIDTH, D_HEIGHT, TFT_BLACK);
+        xSemaphoreGive(this->_mutex);
     }
     this->_showing.store(false);
     return status;

@@ -132,6 +132,28 @@ namespace lgfx
         for(int row = 0; row < h; row++) for(int column = 0; column < w; column++) *pixels++ = pixel(x + column, y + row);
     }
 
+    void* LGFX_Sprite::createSprite(int w, int h)
+    {
+        deleteSprite();
+        const size_t bytes = static_cast<size_t>(w) * h * 2;
+        for(size_t& block : sim.free_heap_blocks)
+        {
+            if(block < bytes) continue;
+            block -= bytes;
+            _heap_block = &block;
+            resize(w, h);
+            return getBuffer();
+        }
+        return nullptr;
+    }
+
+    void LGFX_Sprite::deleteSprite()
+    {
+        if(_heap_block != nullptr) *_heap_block += _pixels.size() * 2;
+        _heap_block = nullptr;
+        resize(0, 0);
+    }
+
     void LGFX_Sprite::pushSprite(int x, int y, uint32_t transparent)
     {
         // code takes no time in the simulation, so nothing else can draw while this one does

@@ -13,7 +13,9 @@
 #define D_WIDTH 340
 #define SHOW_X 0
 #define SHOW_Y 56
-#define SPRITE_H 58
+#define SPRITE_H 29             // The dialog is drawn in strips of this height, because the heap has no large block to
+                                // spare: at times only 36 KB. D_HEIGHT must be a multiple of it.
+#define MESSAGE_Y 58
 
 #define PROCEED_X 62
 #define PROCEED_Y 138

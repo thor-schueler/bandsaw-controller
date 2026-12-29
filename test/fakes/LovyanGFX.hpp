@@ -129,9 +129,11 @@ namespace lgfx
     {
     public:
         explicit LGFX_Sprite(LGFX_Device* parent) : _parent(parent) {}
+        LGFX_Sprite(const LGFX_Sprite&) = delete;
+        ~LGFX_Sprite() { deleteSprite(); }
         void setColorDepth(int) {}
-        void createSprite(int w, int h) { resize(w, h); }
-        void deleteSprite() { resize(0, 0); }
+        void* createSprite(int w, int h);       // fails if no block of the simulated heap is large enough
+        void deleteSprite();
         void* getBuffer() { return _pixels.empty() ? nullptr : _pixels.data(); }
         void fillSprite(uint16_t color) { fillRect(0, 0, _w, _h, color); }
         void pushSprite(int x, int y, uint32_t transparent = OPAQUE_IMAGE);
@@ -139,6 +141,7 @@ namespace lgfx
 
     private:
         LGFX_Device* _parent;
+        size_t* _heap_block = nullptr;          // where its memory comes from
     };
 
     namespace spi
