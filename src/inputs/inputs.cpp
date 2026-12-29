@@ -128,11 +128,6 @@ void Inputs::request_task_stop(TaskHandle_t& task_handle, std::atomic<bool>& sto
     const uint32_t start_ms = millis();
     while(task_handle != NULL && (millis() - start_ms) < timeout_ms)
     {
-        if(eTaskGetState(task_handle) == eDeleted)
-        {
-            task_handle = NULL;
-            break;
-        }
         vTaskDelay(pdMS_TO_TICKS(10));
     }
 
