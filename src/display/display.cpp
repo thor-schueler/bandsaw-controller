@@ -246,7 +246,7 @@ void Display::begin() {
     Logger.Info(F("...   Setup various tasks"));
     xTaskCreatePinnedToCore(touch_runner, "touchRunner", 4096, this, 1, &_touchRunner, 0);
     xTaskCreatePinnedToCore(alerts_badge_runner, "alertBadgeRunner", 2048, this, 1, &_alertBadgeRunner, 0);
-    xTaskCreatePinnedToCore(status_bar_runner, "statusRunner", 4096, this, 1, &_statusRunner, 0);
+    xTaskCreatePinnedToCore(status_bar_runner, "statusRunner", 3072, this, 1, &_statusRunner, 0);
     
     esp_timer_create_args_t args = {
         .callback = [](void* arg)

@@ -71,7 +71,7 @@
 
 // load logging, switched on and off by the log_feed_load setting
 #define LOG_DRIVER_MODE_SAMPLES 40      // log the driver mode every 40 samples, about every 2 seconds
-#define MOTION_RUNNER_STACK 3072        // homing, cutting and manual feed tasks, includes headroom for the load logging and for talking to the driver
+#define MOTION_RUNNER_STACK 3072        // homing and cutting tasks, includes headroom for the load logging and for talking to the driver
 
 
 enum class BLADE_STATE : bool {

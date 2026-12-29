@@ -59,7 +59,7 @@ void Display::feeds_and_speeds_overlay(bool active, float speed, bool monitor, s
                 Logger.Info(F("... Creating Feeds and Speeds Monitoring task."));
                 this->_fas_stop_requested.store(false, std::memory_order_release);
                 FAS_TaskArgs* args = new FAS_TaskArgs { this, std::move(get_speed) };
-                xTaskCreatePinnedToCore(fas_runner, "feedsAndSpeedsWatcher", 4096, args, 1, &_fas_runner, 0);
+                xTaskCreatePinnedToCore(fas_runner, "feedsAndSpeedsWatcher", 3072, args, 1, &_fas_runner, 0);
             }
         }
     }
@@ -206,7 +206,10 @@ uint16_t Display::write_fnumber_into_sprite(LGFX_Sprite &sprite, float number, u
     char __buf[16];
     uint16_t __x = x;
     uint16_t __xx = cw;
-    snprintf(__buf, sizeof(__buf), number < 10 ? "%.2f" : "%.1f", number);
+    // Do not use %f here. Its first use in a task allocates memory that is kept, in the middle of the largest free block.
+    const unsigned scale = number < 10 ? 100 : 10;
+    const unsigned value = static_cast<unsigned>(lroundf(fabsf(number) * scale));
+    snprintf(__buf, sizeof(__buf), scale == 100 ? "%u.%02u" : "%u.%u", value / scale, value % scale);
     for(char* __p = __buf; *__p; ++__p)
     {
         lgfx::rgb565_t* __img = nullptr;
