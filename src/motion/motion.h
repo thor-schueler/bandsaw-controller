@@ -112,6 +112,17 @@ enum class MOTION_STATE : uint8_t {
 };
 using motion_state_t = MOTION_STATE;
 
+/**
+ * @brief How a homing or cutting run has ended
+ */
+enum class RUN_RESULT : uint8_t {
+    COMPLETED,      // reached the limit switch
+    AT_LIMIT,       // was already there, so it has not moved
+    STOPPED,        // by the operator
+    EMERGENCY       // by the emergency stop
+};
+using run_result_t = RUN_RESULT;
+
 
 /**
  * @brief Manages the blade movement, feed movement and other ciritcal items for bandsaw.
@@ -252,7 +263,7 @@ class Motion
          * @param complete - function to call when it is complete. nullptr to stop instead.
          * @return false if it should stop, but the task has not ended in time. The motor is off even then. 
          */
-        bool home(std::function<void(bool)> complete);
+        bool home(std::function<void(run_result_t)> complete);
 
         /**
          * @brief Starts the cutting and feeding sequence
@@ -260,7 +271,7 @@ class Motion
          * @param complete - function to call when it is complete. nullptr to stop instead.
          * @return false if it should stop, but the task has not ended in time. The motor is off even then. 
          */
-        bool feed(std::function<void(bool)> complete);
+        bool feed(std::function<void(run_result_t)> complete);
 
         /**
          * @brief Gets the current state of the motion object
@@ -304,7 +315,7 @@ class Motion
          * @brief Puts the machine into MOTION_STATE::LOCKED
          * 
          */
-        void lock() { this->_state = MOTION_STATE::LOCKED; }
+        void lock() { if(this->_ems_state != EMS_STATE::SHUTDOWN) this->_state = MOTION_STATE::LOCKED; }
 
 
         /**
@@ -517,7 +528,7 @@ class Motion
 struct TaskArgs
 {
     Motion* self;
-    std::function<void(bool)> callback;
+    std::function<void(run_result_t)> callback;
 };
 
 struct BladeTaskArgs

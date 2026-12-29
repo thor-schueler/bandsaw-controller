@@ -48,7 +48,7 @@ void Display::hide_toast()
     as.pushImage(0, 0, status_width, status_height, (lgfx::rgb565_t*)alert_toast_inactive);
     if (xSemaphoreTake(this->_display_mutex, portMAX_DELAY) == pdTRUE)
     {  
-        as.pushSprite(STATUS_X, STATUS_Y);
+        if(this->_screen != SCREENS::EMS) as.pushSprite(STATUS_X, STATUS_Y);
         xSemaphoreGive(this->_display_mutex);
     }
     this->_has_toasts = false;
@@ -63,6 +63,20 @@ void Display::hide_toast()
  */
 void Display::show_toast(String alert, bool add_to_alert, uint32_t timeout)
 {
+    if(this->_is_emergency.load())
+    {
+        // the emergency screen fills the whole display, so only keep the message. 
+        if(add_to_alert) this->add_alert(alert);
+        return;
+    }
+    xSemaphoreTake(this->_toast_mutex, portMAX_DELAY);          // several tasks can have a message at the same time
+
+    // end the previous message completely before this one starts. Otherwise, its timer removes this one too early, and 
+    // its memory is missing for the other sprites. 
+    this->request_task_stop(this->_toastRunner, this->_toasting_stop_requested, "toastRunner");
+    if(esp_timer_is_active(this->toast_timer)) esp_timer_stop(this->toast_timer);
+    this->_toasting_stop_requested.store(false, std::memory_order_release);
+
     LGFX_Sprite *as = new LGFX_Sprite(this);
     as->setColorDepth(16);
     as->createSprite(status_width, status_height);
@@ -71,14 +85,6 @@ void Display::show_toast(String alert, bool add_to_alert, uint32_t timeout)
     as->setFont(&fonts::Font2);
     as->drawString(alert.c_str(), 10, 2);
 
-    if(this->_toastRunner != NULL)
-    {
-        /// remove toast runner task and clean up before starting a new one.
-        this->_toasting_stop_requested.store(true, std::memory_order_release);
-        this->request_task_stop(this->_toastRunner, this->_toasting_stop_requested, "toastRunner");
-        if(esp_timer_is_active(this->toast_timer)) esp_timer_stop(this->toast_timer);
-        this->hide_toast();
-    }
     this->_has_toasts.store(true, std::memory_order_release);
     Toast_Task_Args *args = new Toast_Task_Args{ .self = this, .toast_sprite = as, .timeout = timeout};
     xTaskCreatePinnedToCore(slide_toast_in, "toastRunner", 2048, args, 5, &_toastRunner, 0);
@@ -94,6 +100,7 @@ void Display::show_toast(String alert, bool add_to_alert, uint32_t timeout)
         delete as;
         delete args;
     }
+    xSemaphoreGive(this->_toast_mutex);
     if(add_to_alert) this->add_alert(alert);
 }
 
@@ -113,7 +120,7 @@ void Display::slide_toast_in(void *args)
     {
         if (xSemaphoreTake(_this->_display_mutex, portMAX_DELAY) == pdTRUE)
         {  
-            _s->pushSprite(i, STATUS_Y);
+            if(_this->_screen != SCREENS::EMS) _s->pushSprite(i, STATUS_Y);
             xSemaphoreGive(_this->_display_mutex);
         }
         if(_this->_toasting_stop_requested.load(std::memory_order_acquire)) break;
@@ -206,7 +213,7 @@ void Display::clear_alerts()
             // we need to get a semaphore here because dialog accesses the SPI infrastructure
             // independent of display and while dialog as its own mutex management, we need to
             // ensure that no other process can grab the display mutex while we show the dialog....
-            if(d.show("Clear and discard all alerts?"))
+            if(d.show("Clear and discard all alerts?", &this->_is_emergency))
             {
                 memset(_alerts, 0, sizeof(_alerts));
                 _has_alerts = false;
@@ -216,6 +223,7 @@ void Display::clear_alerts()
             }
             xSemaphoreGive(this->_display_mutex);
         }
+        if(this->_is_emergency.load()) return;          // the emergency screen is next
         this->draw_canvas();
         this->set_workarea_title(alerts_title, alerts_title_size, "");
         if (xSemaphoreTake(this->_display_mutex, portMAX_DELAY) == pdTRUE)

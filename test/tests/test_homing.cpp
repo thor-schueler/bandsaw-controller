@@ -77,8 +77,7 @@ TEST_SUITE("homing")
         CHECK(saw.position() <= 0);
     }
 
-    // Known issue: the message is always the same.
-    TEST_CASE("homing that was stopped early is not reported as successful" * doctest::should_fail())
+    TEST_CASE("homing that was stopped early is not reported as successful")
     {
         Saw saw;
         REQUIRE(start_homing(saw));

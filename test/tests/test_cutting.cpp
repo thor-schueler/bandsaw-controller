@@ -67,6 +67,8 @@ TEST_SUITE("cutting")
         saw.run_ms(3000);
         CHECK(saw.position() == position);
         CHECK(saw.shown_speed() == 0);
+        CHECK_FALSE(saw.has_logged("completed successfully"));
+        CHECK_FALSE(saw.shows("completed successfully"));
 
         REQUIRE(start_cut(saw));                // still works afterwards
         CHECK(saw.is_blade_on());
@@ -158,14 +160,14 @@ TEST_SUITE("cutting")
         CHECK(saw.is_moving());
     }
 
-    // Known issue: this depends on how many readings the cut took, one cut out of five is reported like this.
-    TEST_CASE("a finished cut is never reported as already at the feed limit" * doctest::should_fail())
+    TEST_CASE("a finished cut is never reported as already at the feed limit")
     {
         Saw saw({ .position = Saw::TRAVEL - 1005 });
         REQUIRE(start_cut(saw));
         REQUIRE(saw.run_until([&] { return !saw.is_motor_on(); }));
         saw.run_ms(3000);
         CHECK_FALSE(saw.has_logged("Carriage already at feed limit"));
+        CHECK(saw.shows("Automated cutting completed successfully."));
     }
 
     TEST_CASE("a cut does not start at the feed limit")

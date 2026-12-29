@@ -700,7 +700,7 @@ bool Motion::claim_manual_feed()
  * @param complete - function to call when the homing is complete. nullptr to stop instead.
  * @return false if it should stop, but the task has not ended in time. The motor is off even then. 
  */
-bool Motion::home(std::function<void(bool)> complete)
+bool Motion::home(std::function<void(run_result_t)> complete)
 {
     if(this->_homing_task != NULL || complete == nullptr)
     {
@@ -729,7 +729,7 @@ bool Motion::home(std::function<void(bool)> complete)
  * @param complete - function to call when the homing is complete. nullptr to stop instead.
  * @return false if it should stop, but the task has not ended in time. The motor is off even then. 
  */
-bool Motion::feed(std::function<void(bool)> complete)
+bool Motion::feed(std::function<void(run_result_t)> complete)
 {
     if(this->_cutting_task != NULL || complete == nullptr)
     {
@@ -826,13 +826,13 @@ void Motion::homing_runner(void * args)
 
     if(_this->_ems_state == EMS_STATE::SHUTDOWN) 
     {
-        _args->callback(false);
+        _args->callback(RUN_RESULT::EMERGENCY);
         Logger.Info(F("...   Homing task terminated due to EMS shutdown.")); 
         _this->_state = MOTION_STATE::SHUTDOWN;
     }
     else if(_this->_homing_runner_stop_requested.load(std::memory_order_acquire))
     {
-        _args->callback(true);
+        _args->callback(RUN_RESULT::STOPPED);
         Logger.Info(F("...   Homing task terminated due to user request.")); 
         _this->_state = MOTION_STATE::IDLE;
     }
@@ -840,7 +840,7 @@ void Motion::homing_runner(void * args)
     {    
         if(i == 0) { vTaskDelay(pdMS_TO_TICKS(1000)); Logger.Info(F("...   Carriage already home.")); }
         if(i > 0) Logger.Info(F("...   Homing successful, carriage home."));
-        _args->callback(false);
+        _args->callback(i == 0 ? RUN_RESULT::AT_LIMIT : RUN_RESULT::COMPLETED);
         Logger.Info(F("...   Homing task complete."));
         _this->_state = MOTION_STATE::IDLE;
     }
@@ -870,6 +870,7 @@ void Motion::cutting_runner(void * args)
     uint8_t sg_a[N] = {0,0,0,0,0};
     uint8_t period = UINT8_MAX;
     bool startup_complete = false;    
+    bool has_moved = false;
     uint32_t samples = 0;
     uint8_t stall_threshold = 0;
     uint8_t stall_status = 0;                               // what the display shows: 0x00 - nothing, 0x10 - safe, 0x20 - at risk
@@ -920,6 +921,7 @@ void Motion::cutting_runner(void * args)
             Logger.Info(F("...   Cutting task received termination request"));
             break;
         }
+        has_moved = true;
 
         if(_this->_frequency < FREQUENCY_FEED && !startup_complete)     // ramp up feed from 0
         {                                                               // to avoid shocking the motor
@@ -1033,28 +1035,28 @@ void Motion::cutting_runner(void * args)
     if(_this->_ems_state == EMS_STATE::SHUTDOWN) 
     {
         Logger.Info(F("...   Cutting task terminated due to EMS shutdown.")); 
-        _args->callback(true);
+        _args->callback(RUN_RESULT::EMERGENCY);
         _this->_state = MOTION_STATE::SHUTDOWN;
     }
     else if(_this->_cutting_runner_stop_requested.load(std::memory_order_acquire))
     {
         Logger.Info(F("...   Cutting task terminated due to user request.")); 
-        _args->callback(true);
+        _args->callback(RUN_RESULT::STOPPED);
         _this->_state = MOTION_STATE::IDLE;
     }
     else
     {    
-        if(i == 0) 
+        if(!has_moved) 
         { 
             vTaskDelay(pdMS_TO_TICKS(1000)); 
             Logger.Info(F("...   Carriage already at feed limit.")); 
-            _args->callback(true);
+            _args->callback(RUN_RESULT::AT_LIMIT);
             _this->_state = MOTION_STATE::IDLE;
         }
         else
         {
             Logger.Info(F("...   Cutting completed successfully, feed endstop reached."));
-            _args->callback(false);
+            _args->callback(RUN_RESULT::COMPLETED);
             _this->_state = MOTION_STATE::FEEDING;
             // retain feeding state to retain the display annimation and force the user to 
             // toggle out of feeding mode after cutting is complete.

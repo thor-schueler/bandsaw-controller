@@ -392,6 +392,14 @@ public:
     void set_workarea_title(const uint16_t* title_image, size_t title_image_size, String title);
 
     /**
+     * @brief Tells the display that the emergency stop is pressed, or released again. While it is pressed, an open question
+     * closes without an answer and no messages are shown. Does not draw anything, so it can be called from any task. 
+     * 
+     * @param active - true if it is pressed
+     */
+    void set_emergency(bool active) { this->_is_emergency.store(active); }
+
+    /**
      * @brief Manages the EMS overlay.
      * 
      * @param active - true to activate the EMS overlay, false to deactivate it. 
@@ -650,8 +658,9 @@ public:
      * 
      * @param active - true to activate the EMS overlay, false to deactivate it.
      * @param speed - the speed (expected in IPM) 
+     * @return false if there was not enough memory to draw it
      */
-    void fas_overlay(bool active, float speed);
+    bool fas_overlay(bool active, float speed);
 
     /**
      * @brief Writes a number into a sprite using the LCARS front digits
@@ -977,11 +986,13 @@ public:
     std::atomic<bool> _has_toasts {false};
     std::atomic<bool> _suspend_cutting_chart {false};
     std::atomic<bool> _restart_requested {false};
+    std::atomic<bool> _is_emergency {false};
     volatile bool _use_manual_feed_smoothing = false;
 
     volatile uint16_t _status = 0x0000;
     volatile uint8_t _settings_status = 0x00;
     volatile SemaphoreHandle_t _display_mutex;
+    SemaphoreHandle_t _toast_mutex = NULL;
     TaskHandle_t _touchRunner = NULL;
     TaskHandle_t _homing_animation = NULL;
     TaskHandle_t _fas_runner = NULL;

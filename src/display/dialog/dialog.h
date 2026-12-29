@@ -65,11 +65,12 @@ class Dialog
          * @brief Shows the dialog
          * 
          * @param message - Message to display in the body of the dialog. 
+         * @param cancel - closes the dialog without an answer as soon as this is true. Optional. 
          * @return true - if the user taps the Proceed button
-         * @return false - if the user taps the Cancel button
+         * @return false - if the user taps the Cancel button, or if it was closed without an answer
          * @remark This is a blocking call. All other display and touch activity is suspended. 
          */
-        bool show(const char *message);
+        bool show(const char *message, const std::atomic<bool>* cancel = nullptr);
 
         /**
          * @brief Can be use to exit the dialog. Essentially calling hide() meassages show() and instructs it to exist. 

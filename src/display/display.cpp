@@ -174,6 +174,11 @@ Display::~Display()
         vSemaphoreDelete(this->_display_mutex);
         this->_display_mutex = NULL;
     }
+    if(this->_toast_mutex != NULL)
+    {
+        vSemaphoreDelete(this->_toast_mutex);
+        this->_toast_mutex = NULL;
+    }
 }
 
 /**
@@ -225,6 +230,7 @@ void Display::begin() {
     Logger.Info(F("... Initializing display controller..."));
     Logger.Info(F("....Generating Mutexes"));
     _display_mutex = xSemaphoreCreateMutex(); 
+    _toast_mutex = xSemaphoreCreateMutex();
  
     Logger.Info(F("...   Set touch IRQ input pin"));
     pinMode(TOUCH_IRQ_PIN, INPUT_PULLUP); 
@@ -402,6 +408,7 @@ void Display::set_button(uint8_t gpio, touch_tab_state_t state)
  */
 void Display::set_workarea_title(const uint16_t* title_image, size_t title_image_size, String title)
 {
+    if(this->_screen == SCREENS::EMS) return;
     LGFX_Sprite title_sprite(this);
     title_sprite.setColorDepth(16);
     title_sprite.createSprite(260, 20);
@@ -465,8 +472,8 @@ void Display::fas_runner(void* args)
         float s = _args->speed_function();
         if(s!=speed)
         {
-            speed = s;
-            _this->fas_overlay(true, speed);
+            // try again in the next round if there was not enough memory to draw it
+            speed = _this->fas_overlay(true, s) ? s : -1;
         }
 
     }
