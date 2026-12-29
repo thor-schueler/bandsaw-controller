@@ -519,9 +519,6 @@ simulation. They have not been confirmed on the machine.
 
 **Affects automatic stops**
 
-- **Leftover handwheel movement can take over a feed or homing.** This happens when you press Feed or
-  Home while the carriage still moves from the handwheel. It can then reverse or stop while the blade
-  keeps running. Let the carriage come to rest first.
 - **A stall does not stop the feed.** It only changes the label on the screen.
 - **A task that does not stop in time is treated as stopped.** The minimum timeout of 1500 ms makes
   this less likely but does not rule it out.
@@ -533,11 +530,8 @@ simulation. They have not been confirmed on the machine.
 - A finished cut is sometimes reported as "already at feed limit".
 - Messages about a finished cut or homing, or a confirmation, can cover part of the emergency screen.
 - A message can disappear early if another one was shown within the last few seconds.
-- In rare cases, turning the handwheel restarts the controller. It happens when the click comes exactly
-  54.614 seconds after the last one.
 - **Defaults** does not update the numbers and check boxes of an open section.
 - Moving a switch while the settings are open draws its button over them.
-- The speed changes with the handwheel after a cut has finished, although nothing moves.
 - The driver mode during a cut is not confirmed. The code asks the TMC2209 for SpreadCycle, while its
   [datasheet](https://www.analog.com/media/en/knowledge-bundles/tmc2209_datasheet_rev1.09.md) says the
   load reading is intended for StealthChop. The saw does give load readings. With **Log Feed

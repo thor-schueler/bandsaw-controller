@@ -669,6 +669,34 @@ ems_state_t Motion::manage_ems_state(uint8_t gpio_state, uint32_t ems_count)
 }
 
 /**
+ * @brief Waits until the handwheel task has let go of the stepper, and drops the steps it has left. 
+ * 
+ * @remarks Homing and cutting call this once they have set the state. The handwheel task stops as soon as the state 
+ * is not idle any more. Without waiting, it could reverse the run that has just started or switch off its motor. 
+ */
+void Motion::wait_for_manual_feed()
+{
+    const uint32_t start_ms = millis();
+    while(this->_is_manual_feed_moving.load() && (millis() - start_ms) < 1000) vTaskDelay(1);
+    if(this->_is_manual_feed_moving.load()) Logger.Error(F("The handwheel task did not stop in time."));
+    this->_step_balance.store(0);
+}
+
+/**
+ * @brief Reserves the stepper for the handwheel task.
+ * 
+ * @return true if the handwheel can move the carriage, false if something else is using it. 
+ */
+bool Motion::claim_manual_feed()
+{
+    // set this before looking at the state. Homing and cutting do it the other way round, so one of them always notices.
+    this->_is_manual_feed_moving.store(true);
+    if(this->_state == MOTION_STATE::IDLE) return true;
+    this->_is_manual_feed_moving.store(false);
+    return false;
+}
+
+/**
  * @brief Starts the homing sequence
  * 
  * @param complete - function to call when the homing is complete.
@@ -723,6 +751,7 @@ void Motion::homing_runner(void * args)
 
     Logger.Info(F("... Starting homing task"));
     _this->_state = MOTION_STATE::HOMING;
+    _this->wait_for_manual_feed();
     _this->ensure_driver_configured();
     _this->_frequency = FREQUENCY_HOME_START;
 
@@ -837,6 +866,7 @@ void Motion::cutting_runner(void * args)
     Logger.Info(F("... Starting feeding and cutting task"));
     _this->_state = MOTION_STATE::FEEDING;
     _this->_stall_alert = false;
+    _this->wait_for_manual_feed();
 
     _this->ensure_driver_configured();
 
@@ -1045,8 +1075,9 @@ void Motion::manual_feed_runner(void* args)
         _this->_should_use_task_for_manual_speed = Config::Jobs().use_task_for_manual_feeding;
 
         // a wheel click that was being processed when the EMS was pressed can still queue steps, so keep
-        // the queue empty for as long as the EMS is active.
-        if(_this->_ems_state == EMS_STATE::SHUTDOWN) _this->_step_balance.store(0);
+        // the queue empty for as long as the EMS is active. The same goes for homing, cutting, settings and alerts: 
+        // turns from before must not run during or after them. 
+        if(_this->_ems_state == EMS_STATE::SHUTDOWN || _this->_state != MOTION_STATE::IDLE) _this->_step_balance.store(0);
 
         if(balance != _this->_step_balance.load() || !running || abs(balance) < STEP_DECAY_FLOOR)
         {
@@ -1079,10 +1110,10 @@ void Motion::manual_feed_runner(void* args)
         // 
         // Start motion
         //
-        if(!running && _this->_ems_state != EMS_STATE::SHUTDOWN && abs(balance) > DEAD_BAND && _this->can_feed(desired_direction))
+        if(!running && _this->_ems_state != EMS_STATE::SHUTDOWN && abs(balance) > DEAD_BAND && _this->can_feed(desired_direction) && _this->claim_manual_feed())
         {
             if(_this->_should_use_task_for_manual_speed && _this->_manual_speed_task == NULL) xTaskCreate(manual_speed_monitor, "manualSpeedMonitor", 2048, _this, 1, &_this->_manual_speed_task);
-            if(_this->_state == MOTION_STATE::IDLE) _this->ensure_driver_configured();      // homing and cutting check it on their own
+            _this->ensure_driver_configured();
             digitalWrite(DIR_PIN, desired_direction);
             direction = desired_direction;
             ledc_set_freq(LEDC_HIGH_SPEED_MODE, LEDC_TIMER_0, _this->_manual_frequency.load());
@@ -1128,11 +1159,12 @@ void Motion::manual_feed_runner(void* args)
             // Evaluate Stop hystereis
             //
             balance = _this->_step_balance.load();
-            if(abs(balance) < DEAD_BAND || !_this->can_feed(direction) || _this->_ems_state == EMS_STATE::SHUTDOWN)
+            if(abs(balance) < DEAD_BAND || !_this->can_feed(direction) || _this->_ems_state == EMS_STATE::SHUTDOWN || _this->_state != MOTION_STATE::IDLE)
             {
-                uint8_t c = 0;
                 ledc_stop(LEDC_HIGH_SPEED_MODE, LEDC_CHANNEL_0, 0);
                 digitalWrite(EN_PIN, HIGH);
+                if(_this->_status_flag_callback != nullptr) _this->_status_flag_callback(1, 0x02);
+                _this->_is_manual_feed_moving.store(false);     // from here on, homing or cutting can use the stepper
                 if(_this->_should_use_task_for_manual_speed && _this->_manual_speed_task != NULL)
                 {
                     _this->request_task_stop(_this->_manual_speed_task, _this->_speed_monitor_stop_requested, "manualSpeedMonitor");
@@ -1143,7 +1175,6 @@ void Motion::manual_feed_runner(void* args)
                 fractional_steps = 0.0f;
                 running = false;
                 last_stopped = millis();
-                if(_this->_status_flag_callback != nullptr) _this->_status_flag_callback(1, 0x02);
                 Logger.Info(F("... Manual feed runner motion stopped"));
             }
             taskYIELD();
@@ -1272,6 +1303,8 @@ void Motion::process_wheel_movement(int direction, int steps)
     {
         // when homing or feeding, the wheel will increase and decrease the 
         // homing speed....
+        // the frequency is 0 before the run has started, and after a cut has finished but is still on the screen.
+        if(this->_frequency.load() == 0) return;
         uint16_t f = this->_frequency.load() + direction * (this->_state == MOTION_STATE::HOMING ? FREQUENCY_HOME_MANUAL_INCREMENT : FREQUENCY_FEED_INCREMENT); 
         if(f < (this->_state == MOTION_STATE::HOMING ? FREQUENCY_MIN : FREQUENCY_FEED_MIN)) f = this->_state == MOTION_STATE::HOMING ? FREQUENCY_MIN : FREQUENCY_FEED_MIN;
         if(f > (this->_state == MOTION_STATE::HOMING ? FREQUENCY_MAX : FREQUENCY_FEED_MAX)) f = this->_state == MOTION_STATE::HOMING ? FREQUENCY_MAX : FREQUENCY_FEED_MAX;
@@ -1287,7 +1320,7 @@ void Motion::process_wheel_movement(int direction, int steps)
     {
         // when idle the wheel will manually feed the carriage in that case, we will 
         // need to manaully derive frequency, manage queued steps, etc.  
-        uint16_t period = millis() - this->_last_wheel_click;
+        const uint32_t period = millis() - this->_last_wheel_click;
                                         // reset accumulated steps if no wheel ticks have come in for some time.
         if(this->_steps_taken.load() == 0) this->_time_stamp = esp_timer_get_time();
                                         // reset the effective speed timer when there are no more steps to be taken
@@ -1308,7 +1341,7 @@ void Motion::process_wheel_movement(int direction, int steps)
                 this->_step_balance.fetch_add(direction > 0 ? STEPS_PER_CLICK : -STEPS_PER_CLICK);
             
                 uint16_t of = this->_manual_frequency.load();
-                uint16_t tf = STEPS_PER_CLICK *  1000 / static_cast<uint16_t>((static_cast<float>(period) * PERIOD_OVERSHOOT_FACTOR));
+                uint32_t tf = STEPS_PER_CLICK *  1000 / static_cast<uint32_t>((static_cast<float>(period) * PERIOD_OVERSHOOT_FACTOR));
                                             // give a 20% margin on the period to allow buildup of a step backlog to 
                                             // prevent the motor shutting down and starting up too often.
                 
