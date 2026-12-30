@@ -945,6 +945,12 @@ public:
     bool process_restart_request();
 
     /**
+     * @brief Shows a message in the status bar of the settings for a moment. Replaces the one before. 
+     * @param status - 0x01 for saved, 0x02 for defaults restored
+     */
+    void show_settings_status(uint8_t status);
+
+    /**
      * @brief Draws the settings controls for a certain settings section
      * @param value - settings enumeration. Must derive from settings_t
      * @param fields - the fields enumeration for the settings enumeration

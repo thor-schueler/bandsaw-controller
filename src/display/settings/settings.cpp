@@ -300,6 +300,17 @@ std::array<setting_screen_t, 6>& Display::get_settings_screens() { return __scre
 const setting_screens_t& Display::get_current_settings_screen() { return __current_screen; }
 
 /**
+ * @brief Shows a message in the status bar of the settings for a moment. Replaces the one before. 
+ * @param status - 0x01 for saved, 0x02 for defaults restored
+ */
+void Display::show_settings_status(uint8_t status)
+{
+    if(esp_timer_is_active(this->status_timer)) esp_timer_stop(this->status_timer);
+    this->_settings_status = (this->_settings_status & 0xF0) | status;
+    esp_timer_start_once(this->status_timer, STATUSTIMEOUT);
+}
+
+/**
  * @brief Save the settings to NVMS
  * @param id - Comamnd id
  * @param command - Command name passed in from the input watcher
@@ -324,8 +335,7 @@ void Display::save_settings(uint8_t gpio, const char*)
     }
     Config::save();
     __needs_saving = false;
-    this->_settings_status |= 0x01;
-    esp_timer_start_once(this->status_timer, STATUSTIMEOUT);
+    this->show_settings_status(0x01);
     Logger.Info("Settings have been saved.");
 }
 
@@ -361,8 +371,14 @@ void Display::default_settings(uint8_t gpio, const char*)
         }
     }
     __needs_saving = true;
-    this->_settings_status |= 0x02;
-    esp_timer_start_once(this->status_timer, STATUSTIMEOUT);
+    if(__current_screen != SETTING_SCREENS::INVALID)
+    {
+        // the controls of an open section keep their own values, so create them again.
+        __focus_control = nullptr;
+        for(auto& c : __controls) if(c != nullptr) { delete c; c = nullptr; }
+        for(const auto& s : __screens) if(s.section == __current_screen) { this->draw_settings_detail(s.id, ""); break; }
+    }
+    this->show_settings_status(0x02);
     Logger.Info("Default settings have been restored.");
 }
 

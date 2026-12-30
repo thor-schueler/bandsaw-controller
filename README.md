@@ -523,8 +523,6 @@ simulation. They have not been confirmed on the machine.
 
 **Other**
 
-- **Defaults** does not update the numbers and check boxes of an open section.
-- Moving a switch while the settings are open draws its button over them.
 - The driver mode during a cut is not confirmed. The code asks the TMC2209 for SpreadCycle, while its
   [datasheet](https://www.analog.com/media/en/knowledge-bundles/tmc2209_datasheet_rev1.09.md) says the
   load reading is intended for StealthChop. The saw does give load readings. With **Log Feed

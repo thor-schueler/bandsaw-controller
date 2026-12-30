@@ -326,7 +326,7 @@ void Display::draw_canvas()
  */
 void Display::set_button_tab(uint8_t gpio, touch_tab_state_t state)
 {
-    if(this->_screen == SCREENS::ALERTS || this->_screen == SCREENS::EMS) return; 
+    if(this->_screen != SCREENS::MAIN) return;      // the other screens have something else in these places
     LGFX_Sprite tab(this);
     tab.setColorDepth(16);                          // setup for RGB565
     tab.createSprite(TAB_WIDTH, TAB_HEIGHT);        // create sprite
@@ -366,7 +366,7 @@ void Display::set_button_tab(uint8_t gpio, touch_tab_state_t state)
  */
 void Display::set_button(uint8_t gpio, touch_tab_state_t state)
 {
-    if(this->_screen == SCREENS::ALERTS || this->_screen == SCREENS::EMS) return; 
+    if(this->_screen != SCREENS::MAIN) return;      // the other screens have something else in these places
     LGFX_Sprite button(this);
     button.setColorDepth(16);                                              // setup for RGB565
     button.createSprite(ACTIVE_BUTTON_WIDTH, ACTIVE_BUTTON_HEIGHT);        // create sprite
