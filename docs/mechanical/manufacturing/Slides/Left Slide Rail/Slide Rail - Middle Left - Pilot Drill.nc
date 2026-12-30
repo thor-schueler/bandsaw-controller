@@ -1,0 +1,197 @@
+(Slide Rail - Middle Left - Pilot Drill)
+(Machine)
+(  vendor: Anolex)
+(  model: Evo Pro 3030)
+(T5 D=2 CR=0 TAPER=118deg - ZMIN=-8 - drill)
+G90 G94
+G17
+G21
+(-Attention- Property Safe Retracts is set to Clearance Height.)
+(Ensure the clearance height will clear the part and or fixtures.)
+(Raise the Z-axis to a safe height before starting the program.)
+
+(Pilots)
+T5
+S10000 M3
+G17 G90 G94
+G54
+G0 X201 Y20
+Z15
+G0 Z5
+Z2
+G1 Z-1.5 F100
+G0 Z5
+Z0.5
+G1 Z-3 F100
+G0 Z5
+Z-1
+G1 Z-4.5 F100
+G0 Z5
+Z-2.5
+G1 Z-6 F100
+G0 Z5
+Z-4
+G1 Z-7.5 F100
+G0 Z5
+Z-5.5
+G1 Z-8 F100
+G4 P2.
+G0 Z5
+Z10.257
+Y5
+Z5
+Z2
+G1 Z-1.5 F100
+G0 Z5
+Z0.5
+G1 Z-3 F100
+G0 Z5
+Z-1
+G1 Z-4.5 F100
+G0 Z5
+Z-2.5
+G1 Z-6 F100
+G0 Z5
+Z-4
+G1 Z-7.5 F100
+G0 Z5
+Z-5.5
+G1 Z-8 F100
+G4 P2.
+G0 Z5
+Z10.257
+X181.5 Y13
+Z5
+Z2
+G1 Z-1.5 F100
+G0 Z5
+Z0.5
+G1 Z-3 F100
+G0 Z5
+Z-1
+G1 Z-4.5 F100
+G0 Z5
+Z-2.5
+G1 Z-6 F100
+G0 Z5
+Z-4
+G1 Z-7.5 F100
+G0 Z5
+Z-5.5
+G1 Z-8 F100
+G4 P2.
+G0 Z5
+Z10.257
+X131.5
+Z5
+Z2
+G1 Z-1.5 F100
+G0 Z5
+Z0.5
+G1 Z-3 F100
+G0 Z5
+Z-1
+G1 Z-4.5 F100
+G0 Z5
+Z-2.5
+G1 Z-6 F100
+G0 Z5
+Z-4
+G1 Z-7.5 F100
+G0 Z5
+Z-5.5
+G1 Z-8 F100
+G4 P2.
+G0 Z5
+Z10.257
+X81.5
+Z5
+Z2
+G1 Z-1.5 F100
+G0 Z5
+Z0.5
+G1 Z-3 F100
+G0 Z5
+Z-1
+G1 Z-4.5 F100
+G0 Z5
+Z-2.5
+G1 Z-6 F100
+G0 Z5
+Z-4
+G1 Z-7.5 F100
+G0 Z5
+Z-5.5
+G1 Z-8 F100
+G4 P2.
+G0 Z5
+Z10.257
+X31.5
+Z5
+Z2
+G1 Z-1.5 F100
+G0 Z5
+Z0.5
+G1 Z-3 F100
+G0 Z5
+Z-1
+G1 Z-4.5 F100
+G0 Z5
+Z-2.5
+G1 Z-6 F100
+G0 Z5
+Z-4
+G1 Z-7.5 F100
+G0 Z5
+Z-5.5
+G1 Z-8 F100
+G4 P2.
+G0 Z5
+Z10.257
+X12 Y20
+Z5
+Z2
+G1 Z-1.5 F100
+G0 Z5
+Z0.5
+G1 Z-3 F100
+G0 Z5
+Z-1
+G1 Z-4.5 F100
+G0 Z5
+Z-2.5
+G1 Z-6 F100
+G0 Z5
+Z-4
+G1 Z-7.5 F100
+G0 Z5
+Z-5.5
+G1 Z-8 F100
+G4 P2.
+G0 Z5
+Z10.257
+Y5
+Z5
+Z2
+G1 Z-1.5 F100
+G0 Z5
+Z0.5
+G1 Z-3 F100
+G0 Z5
+Z-1
+G1 Z-4.5 F100
+G0 Z5
+Z-2.5
+G1 Z-6 F100
+G0 Z5
+Z-4
+G1 Z-7.5 F100
+G0 Z5
+Z-5.5
+G1 Z-8 F100
+G4 P2.
+G0 Z5
+Z15
+
+M5
+M30

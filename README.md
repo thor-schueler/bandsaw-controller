@@ -4,7 +4,7 @@ ESP32 firmware for a bandsaw with a motorized feed carriage. It switches the bla
 stock, homes the carriage, controls air blast and coolant, and shows the machine state on a
 480x320 touch screen.
 
-![Cutting with automatic feed](docs/images/cutting.png)
+![Cutting with automatic feed](docs/ui/cutting.png)
 
 > **Safety:** the emergency stop must cut power to the blade in hardware. The firmware
 > is not a substitute: its emergency stop input only disables the feed motor, releases the blade relay
@@ -284,7 +284,7 @@ Do this with the blade motor disconnected from power.
 
 ### Main screen
 
-![Main screen](docs/images/main-idle.png)
+![Main screen](docs/ui/main-idle.png)
 
 The buttons on the left, from top to bottom:
 
@@ -306,7 +306,7 @@ The bar at the bottom shows what is running: blade, feed, coolant and air, in th
 
 ### Moving the carriage by hand
 
-![Manual feed](docs/images/manual-feed.png)
+![Manual feed](docs/ui/manual-feed.png)
 
 Turn the handwheel when the machine is idle. Each click moves the carriage 0.125 mm, and faster
 clicks raise the speed. The round plot shows the speed over about the last 18 seconds. The distance from
@@ -315,7 +315,7 @@ current move first.
 
 ### Homing
 
-![Homing](docs/images/homing.png)
+![Homing](docs/ui/homing.png)
 
 Touch **Home** or press its button. The carriage speeds up and runs to the home limit. Turn the
 handwheel to change the speed, or press Home again to stop. Homing is refused while the blade is
@@ -323,7 +323,7 @@ running.
 
 ### Running the blade
 
-![Blade running](docs/images/blade-running.png)
+![Blade running](docs/ui/blade-running.png)
 
 Touch **Blade** or press its button to start or stop the blade. It does not start while homing, at
 the feed limit, or while the alerts or settings are open. In this picture, coolant and air are set to
@@ -339,7 +339,7 @@ Auto, so they started with the blade.
 
 To stop a cut early, press **Feed** again. The Blade button is ignored during a cut.
 
-![Cutting](docs/images/cutting-stall-risk.png)
+![Cutting](docs/ui/cutting-stall-risk.png)
 
 - The top chart is the feed rate.
 - The bottom chart is the motor load from the TMC2209's StallGuard reading. Orange is the smoothed
@@ -368,21 +368,21 @@ light strip with either light, as chosen in the settings.
 
 ### Alerts
 
-![Message](docs/images/toast.png)
+![Message](docs/ui/toast.png)
 
 Messages slide in at the bottom for about three seconds. Refused actions are also added to the alerts
 list.
 
-![Alerts](docs/images/alerts.png)
+![Alerts](docs/ui/alerts.png)
 
 Turn the handwheel to select an alert and read its full text. The arrows change the page. The list
 keeps the last 23 alerts and is lost at power-off. **Clear Alerts** asks first:
 
-![Confirmation](docs/images/dialog.png)
+![Confirmation](docs/ui/dialog.png)
 
 ### Emergency stop
 
-![Emergency stop](docs/images/emergency-stop.png)
+![Emergency stop](docs/ui/emergency-stop.png)
 
 Pressing the emergency stop turns off the feed motor and the blade relay, closes the air and coolant
 valves and ignores the other buttons. This happens within about 0.02 seconds, also while the blade or
@@ -392,7 +392,7 @@ own from the firmware's side, and the carriage stays still until you turn the ha
 
 ## Settings
 
-![Settings menu](docs/images/settings-menu.png)
+![Settings menu](docs/ui/settings-menu.png)
 
 Open the settings from the main screen when nothing is running. Touch a section to open it. **Save**
 stores the changes, and **Return** goes back. If you leave without saving, the controller asks
@@ -412,11 +412,11 @@ need to save them.
 
 | General | Jobs |
 | --- | --- |
-| ![General](docs/images/settings-general.png) | ![Jobs](docs/images/settings-jobs.png) |
+| ![General](docs/ui/settings-general.png) | ![Jobs](docs/ui/settings-jobs.png) |
 
 | Timeouts | Dynamic Feeding |
 | --- | --- |
-| ![Timeouts](docs/images/settings-timeouts.png) | ![Dynamic Feeding](docs/images/settings-dynamic-feeding.png) |
+| ![Timeouts](docs/ui/settings-timeouts.png) | ![Dynamic Feeding](docs/ui/settings-dynamic-feeding.png) |
 
 **Restart Controller** in the General section restarts the ESP32 after a confirmation, without
 unplugging anything. Use it to see the startup lines in the serial log, which stays connected.
@@ -462,7 +462,7 @@ driver is using, during a feed and once in each homing run.
 | `src/config` | Stored settings |
 | `src/logging` | Serial log |
 | `assets` | Source images for the screens |
-| `docs/images` | Screenshots for this README |
+| `docs/ui` | Screenshots for this README |
 | `test` | Tests that run on a PC, see [Tests](#tests) |
 
 To add a setting, add it to the field list in `src/config/config.h` with its default, minimum, maximum

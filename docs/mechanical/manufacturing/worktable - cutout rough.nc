@@ -1,0 +1,12 @@
+(worktable - cutout rough)
+(Machine)
+(  vendor: Sainsmart)
+(  model: 3018 Pro Ver)
+(T2  D=3.175 CR=0 - ZMIN=-6 - flat end mill)
+(***THIS FILE DOES NOT CONTAIN NC CODE***)
+(When using Fusion for Personal Use, the feedrate of rapid)
+(moves is reduced to match the feedrate of cutting moves,)
+(which can increase machining time. Unrestricted rapid moves)
+(are available with a Fusion Subscription.)
+
+(Load tool number 2 and subprogram worktable - cutout rough_1_T2)
