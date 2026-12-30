@@ -51,7 +51,7 @@ A 24 V and 5 V supply feeds two hand-wired boards:
 | +24 V | Power supply | Feed motor, air and coolant valves, light strip, 5 V regulator of the work light |
 | +5 V | Power supply | ESP32, relay board, PCF8575 breakout, display |
 | +3.3 V, main board | ESP32 board | TMC2209 logic, handwheel encoder, pull-ups of the encoder and the limit switches |
-| +3.3 V, board two | Regulator on the PCF8575 breakout **(open)** | Pull-ups of the operator inputs and INT, J8 |
+| +3.3 V, board two | Regulator on the PCF8575 breakout | Pull-ups of the operator inputs and INT, J8 |
 | +5 V, work light | Separate regulator on the 24 V rail | Work light only |
 
 ## Machine wiring
@@ -109,7 +109,7 @@ The [pin tables](../../README.md#pin-wiring) in the main guide list every ESP32 
 | Light strip | An NPN transistor pulls down the gate of an IRFL9014 P-channel MOSFET, which switches 24 V. With 33K and 47K, the gate sees about 14 V, inside its 20 V limit. |
 | Limit switches | 10K pull-up and 100 nF to ground, a filter of about 1 ms. |
 | Encoder | 10K pull-ups on A and B, because GPIO 36 and 39 have none inside. The encoder works from 3.3 V or 5 V, and this build uses 3.3 V. With 5 V, its outputs must not drive the inputs above 3.3 V. |
-| PCF8575 supply | The breakout gets +5 V, and its own regulator makes the 3.3 V for the pull-ups on board two. This was read from the board layout, where no 3.3 V wire comes from the main board. |
+| PCF8575 supply | The breakout gets +5 V, and its own regulator makes the 3.3 V for the pull-ups on board two. |
 
 With 3K, a BC337 gets a base current of about 0.9 mA. SMC lists 2 W for the standard VQD1151, which is
 about 83 mA at 24 V, so the transistor needs a gain of about 95. The BC337 guarantees only 100. It works, but
@@ -134,7 +134,7 @@ regulator. The display board needs a small change, so that the logic runs on 3.3
 | J3 | +5 V, GND, +24 V | Power supply |
 | J4 | V+, A, B, GND | Handwheel encoder |
 | J5 | +24 V, switched ground | Air valve |
-| J6 | +24 V, switched ground | Coolant valve |
+| J6 | +24 V, switched ground | Coolant valve, switches the air for the coolant mix |
 | J7 | C1, NO1, C2, NO2 | Blade motor circuit, **mains** |
 | J8 | +3.3 V, P15, GND | Emergency stop |
 | J10 | P3 to P8 | Warm light, Air On, Air Auto, Coolant On, Coolant Auto, Home |
@@ -151,7 +151,7 @@ There is no J9 in the sketches. The connector for the light strip has no number.
 | --- | --- | --- |
 | 1 | ESP32 board, 38 pins | Without PSRAM on GPIO 16 and 17, see the [main guide](../../README.md#esp32) |
 | 1 | TMC2209 module V1.3 | UART version |
-| 1 | PCF8575 breakout board | Address `0x20`, with its own 3.3 V regulator **(open)** |
+| 1 | PCF8575 breakout board | Address `0x20`, with its own 3.3 V regulator |
 | 1 | Relay board, 5 V, two relays | Active low, contacts rated for the blade motor |
 | 2 | BC337 | Valve drivers |
 | 2 | 1N4148 | Across the valve coils. The original sketches say 1N4140. |
@@ -168,7 +168,7 @@ There is no J9 in the sketches. The connector for the light strip has no number.
 | 1 | 5 V regulator, 24 V input | Work light |
 | 1 | 0.1 µF, class X2, rated for mains | Snubber, optional |
 | 1 | 100 Ω, pulse-proof, rated for mains | Snubber, optional |
-| 2 | Perforated boards, double-sided, plated through | 40 × 60 mm **(open)**, see [Open points](#open-points) |
+| 2 | Perforated boards, double-sided, plated through | 70 × 90 mm, see [Building the boards](#building-the-boards) |
 
 ### Control box
 
@@ -188,29 +188,50 @@ part numbers.
 | 1 | Handwheel encoder | 100 clicks per turn **(guess)**, with A and B outputs |
 | 1 | Turn-lock connector (7162K8) | Blade motor |
 | 1 | Power supply module, 24 V 4 A and 5 V 1 A | [D-FLIFE](https://www.amazon.com/dp/B0C1FM6HBM), 120 W, 90 to 256 V input, sold in pairs |
-| 2 | Solenoid valves, SMC VQD1151, 24 V | On a two-valve manifold, with a printed DIN rail mount |
+| 2 | Solenoid valves, SMC VQD1151, 24 V | On a two-valve manifold, with a printed DIN rail mount. They are for clean, dry air only. Both switch air, and the coolant is added by a mixing valve after them. |
 | 1 | DIN rail (8961K86) | Carries the boards, supply and valves |
 
 ## Building the boards
 
-The layouts show both boards from the top. Red is a trace on top, green is a trace on the bottom, blue is a
-component and yellow is a loose wire.
+Both boards are 70 × 90 mm, double-sided, with plated holes: 26 columns (A to Z) by 31 rows. The drawings use
+the same letters and numbers on both sides. The bottom is drawn as you see it when you turn the board over, so
+column A is on the right.
 
-| Main board | Board two |
+**Main board**
+
+| Top | Bottom |
 | --- | --- |
-| <img src="bandsaw.control.board.jpg" width="400" alt="Main board layout"> | <img src="bandsaw%2Cauxiliary%2Cboard.jpg" width="400" alt="Board two layout"> |
+| <a href="layout-main-top.svg"><img src="layout-main-top.svg" width="440" alt="Main board, top side"></a> | <a href="layout-main-bottom.svg"><img src="layout-main-bottom.svg" width="440" alt="Main board, bottom side"></a> |
 
-The finished boards differ from these layouts. If you build from them, change this:
+**Board two**
 
-1. **Swap GPIO 16 and 17.** The layout shows them reversed. GPIO 16 goes straight to the RX pin of the
-   TMC2209, and GPIO 17 goes to the same pin through the 1K resistor.
-2. **Swap GPIO 32 and 35.** The light strip needs an output, and GPIO 35 is input only. GPIO 32 drives the
-   light strip, and GPIO 35 reads the feed limit.
-3. **Add the 5 V regulator** for the work light, with a two-pin connector. It runs from the 24 V rail.
-4. **Add 100 nF** from each limit switch input to ground, close to the ESP32.
-5. **Add the Schottky and the Zener diode** in the motor supply.
+| Top | Bottom |
+| --- | --- |
+| <a href="layout-board-two-top.svg"><img src="layout-board-two-top.svg" width="440" alt="Board two, top side"></a> | <a href="layout-board-two-bottom.svg"><img src="layout-board-two-bottom.svg" width="440" alt="Board two, bottom side"></a> |
 
-Keep the mains side of the relay board clear of everything else on board two.
+They were redrawn from the original hand layouts of the [main board](bandsaw.control.board.jpg) and
+[board two](bandsaw%2Cauxiliary%2Cboard.jpg). The main board includes these changes, marked in purple:
+
+1. **GPIO 16 and 17 are swapped.** GPIO 16 goes straight to the RX pin of the TMC2209, and GPIO 17 goes to the
+   same pin through the 1K resistor.
+2. **GPIO 32 and 35 are swapped.** The light strip needs an output, and GPIO 35 is input only.
+3. **VM and GND of the TMC2209 are swapped.** The hand layout has them the other way round. On the usual
+   module, VM is the corner pin opposite EN. Compare this with the print on your module before you power it,
+   because reversed supply destroys it.
+4. **Added parts:** the Schottky and Zener diodes, and 100 nF at each limit switch input. Their positions, and
+   the routes of the swapped pins, are suggestions. The finished board may differ **(open)**.
+
+Not drawn is the 5 V regulator for the work light, with its two-pin connector. It runs from the 24 V rail.
+
+Some things to watch:
+
+- The holes are plated. Where a trace on top crosses one on the bottom in the same hole, they are connected.
+  That is what the insulated wires are for.
+- On board two, the edge contacts carry 3.3 V on top and GND on the bottom. Check with a meter that the two
+  sides are not connected before you use them.
+- Match the inputs with the names printed on your PCF8575 breakout. The layout only fixes P15, the emergency
+  stop.
+- Keep the mains side of the relay board clear of everything else on board two.
 
 ## The control box
 
@@ -280,17 +301,14 @@ that pause if you change the firmware.
 
 - **Mains fuse:** not fitted yet.
 - **Snubber:** drawn, but it is not recorded whether it stayed on the saw.
-- **Perforated boards:** noted as 40 × 60 mm, but the layouts have about 28 × 38 holes. That needs about
-  70 × 90 mm.
-- **3.3 V on board two:** read from the board layout, not measured.
-- **Coolant valve:** SMC specifies the VQD1000 series for clean, dry air and inert gas. Whether this valve
-  switches the coolant itself or the air that drives it is not recorded.
+- **Added parts on the main board:** where the diodes, the 100 nF capacitors and the 5 V regulator sit.
 
 ## Files
 
 | Path | Contents |
 | --- | --- |
 | [`wiring-diagram.svg`](wiring-diagram.svg), [`control-board-schematic.svg`](control-board-schematic.svg) | The drawings above |
+| `layout-*.svg` | [Board layouts](#building-the-boards), top and bottom |
 | [`bandsaw.wiring.jpg`](bandsaw.wiring.jpg), [`bandsaw.controlboard.schematics.jpg`](bandsaw.controlboard.schematics.jpg) | Original sketches |
 | [`concept.1.jpg`](concept.1.jpg), [`concept.2.jpg`](concept.2.jpg) | Control list and panel sketch |
 | `hardware.notes.1.jpg` to `hardware.notes.4.jpg` | Notes: [board changes](hardware.notes.1.jpg), [limit switch noise](hardware.notes.2.jpg), [back-feeding](hardware.notes.3.jpg), [display corruption](hardware.notes.4.jpg) |

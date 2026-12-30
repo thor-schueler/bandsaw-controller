@@ -101,8 +101,9 @@ angle that you want to use.
 2. Fix the coolant bottle holder to the back of the column.
 3. Screw the valve block to the side of the upper housing and fit the two nozzles. Point both at the
    place where the blade enters the stock.
-4. Connect the air supply and the coolant to the box. Run the two hoses from the box over the top of the
-   saw to the valve block. The solenoids in the box switch the lines, and the valve block sets the flow.
+4. Connect the air supply to the box. Run the two air hoses from the box over the top of the saw. The
+   solenoids in the box switch air only, so never run coolant through them. The coolant joins the air
+   afterwards, in the mixing valve. The valve block sets the flow.
 5. Mount the work light at the top.
 6. Plug in the blade motor, the feed motor and the limit switches. Leave enough slack for the arm to swing,
    and tie the cables to it.
