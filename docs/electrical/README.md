@@ -68,7 +68,7 @@ A 24 V and 5 V supply feeds two hand-wired boards:
   it cuts the motor without the firmware. The normally open one pulls P15 low, which tells the firmware to
   stop the feed and release the relay.
 - **Snubber:** 100 Ω in series with a 0.1 µF X2 capacitor between the two switched wires, on the motor side of
-  the relay. It is optional, see [Display corruption](#display-corruption-when-the-blade-switches).
+  the relay. It is fitted on the saw, see [Display corruption](#display-corruption-when-the-blade-switches).
 - **Work light:** a double-pole switch. One pole powers the cold or warm light. The other tells the
   controller which one is on.
 - **Limit switches:** each switch connects its input to ground when the carriage reaches it.
@@ -166,8 +166,8 @@ There is no J9 in the sketches. The connector for the light strip has no number.
 | 2 | 3K | Valve drivers. 1K gives more margin. |
 | 1 each | 1K, 4.7K, 33K, 47K | UART, light strip |
 | 1 | 5 V regulator, 24 V input | Work light |
-| 1 | 0.1 µF, class X2, rated for mains | Snubber, optional |
-| 1 | 100 Ω, pulse-proof, rated for mains | Snubber, optional |
+| 1 | 0.1 µF, class X2, rated for mains | Snubber |
+| 1 | 100 Ω, pulse-proof, rated for mains | Snubber |
 | 2 | Perforated boards, double-sided, plated through | 70 × 90 mm, see [Building the boards](#building-the-boards) |
 
 ### Control box
@@ -300,7 +300,6 @@ that pause if you change the firmware.
 ## Open points
 
 - **Mains fuse:** not fitted yet.
-- **Snubber:** drawn, but it is not recorded whether it stayed on the saw.
 - **Added parts on the main board:** where the diodes, the 100 nF capacitors and the 5 V regulator sit.
 
 ## Files
