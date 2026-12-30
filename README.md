@@ -521,17 +521,6 @@ simulation. They have not been confirmed on the machine.
 
 - **A stall does not stop the feed.** It only changes the label on the screen.
 
-**Other**
-
-- The driver mode during a cut is not confirmed. The code asks the TMC2209 for SpreadCycle, while its
-  [datasheet](https://www.analog.com/media/en/knowledge-bundles/tmc2209_datasheet_rev1.09.md) says the
-  load reading is intended for StealthChop. The saw does give load readings. With **Log Feed
-  Load** on, the `MODE` lines in the serial log show the actual mode.
-- The header comment in `main.cpp` describes a Candle handwheel, which looks left over from another
-  project.
-- `src/inputs/inputs.h` also defines `EXPANDER_I2C_SDA_PIN` and `EXPANDER_I2C_SCL_PIN` with SDA and
-  SCL swapped. They are unused. The wiring table lists the pins that the code uses.
-
 ## License
 
 The source files are marked MIT in their headers. The image files in `src/display` also carry a

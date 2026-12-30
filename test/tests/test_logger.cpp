@@ -67,14 +67,13 @@ TEST_SUITE("logger")
         CHECK(HardwareSerial::speed() == 921600);
     }
 
-    // Known issue: the lock is not given back, so the next message waits forever.
-    TEST_CASE("the logger still works after it ran out of memory" * doctest::should_fail())
+    TEST_CASE("the logger still works after it ran out of memory")
     {
         gen_malloc = [](size_t) -> void* { return nullptr; };
         CHECK(Logger.Info_f("%d", 1) == 0);
         gen_malloc = malloc;
         sent();
-        Logger.Info("hi");                      // throws, as the simulator notices the wait
+        Logger.Info("hi");
         CHECK(is_line(sent(), "[INFO] hi"));
     }
 }

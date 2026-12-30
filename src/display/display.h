@@ -348,7 +348,7 @@ public:
      */
     void set_status_flags(status_op_t op, uint8_t value) 
     {
-      if(op == STATUS_OP::SET) this->_status |= ((uint16_t)value) << 8; else this->_status &= ~(((uint16_t)value) << 8);;
+      if(op == STATUS_OP::SET) this->_status.fetch_or(value); else this->_status.fetch_and(static_cast<uint8_t>(~value));
     }
 
     /**
@@ -357,7 +357,7 @@ public:
      * 
      * @param value - value to set
      */
-    void set_status_value(uint8_t value) { this->_status = (this->_status & 0xFF00) | value; }
+    void set_status_value(uint8_t value) { this->_status_value.store(value); }
 
     /**
      * @brief Set the icon and background for a button
@@ -995,7 +995,8 @@ public:
     std::atomic<bool> _is_emergency {false};
     volatile bool _use_manual_feed_smoothing = false;
 
-    volatile uint16_t _status = 0x0000;
+    std::atomic<uint8_t> _status {0};               // flags, see set_status_flags. Several tasks and interrupts change them.
+    std::atomic<uint8_t> _status_value {0};
     volatile uint8_t _settings_status = 0x00;
     volatile SemaphoreHandle_t _display_mutex;
     SemaphoreHandle_t _toast_mutex = NULL;

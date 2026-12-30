@@ -53,7 +53,7 @@ inputs_t __inputs [] =
     [0] = {__inputs_main.data(), __inputs_main.size(), 17 },
     [1] = {__inputs_alerts.data(), __inputs_alerts.size(), 0},
     [2] = {__inputs_settings.data(), __inputs_settings.size(), 0},
-    [3] = {__inputs_ems.data(), __inputs_settings.size(), 0}
+    [3] = {__inputs_ems.data(), __inputs_ems.size(), 0}
 };
 
 /**
@@ -437,7 +437,7 @@ void IRAM_ATTR Inputs::handle_encoder_change(void* arg)
 
             // Signal our job to run the axis....
             BaseType_t xHigherPriorityTaskToken = pdFALSE;
-            vTaskNotifyGiveFromISR(_this->_wheelRunner, &xHigherPriorityTaskToken); 
+            if(_this->_wheelRunner != NULL) vTaskNotifyGiveFromISR(_this->_wheelRunner, &xHigherPriorityTaskToken); 
             portYIELD_FROM_ISR(xHigherPriorityTaskToken);
         }
         else
