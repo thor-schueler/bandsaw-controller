@@ -19,6 +19,7 @@ void Display::ems_overlay(bool active)
     if(active)
     {
         this->_screen = SCREENS::EMS;
+        this->release_feed_setup();         // also waits until it is not drawing any more
         if (xSemaphoreTake(this->_display_mutex, portMAX_DELAY) == pdTRUE)
         {  
             // reinitialize display to deal with any EMI state corruption. 
@@ -460,7 +461,14 @@ void Display::status_bar_runner(void *args)
                 // no perations are running, use the status bar to display a simple message
                 sb.setTextColor(BORG_GREEN, TFT_BLACK);
                 sb.setFont(&fonts::Font2);
-                sb.drawString(F("Move the carriage using the wheel"), 0, 0);
+                const uint16_t feed = _this->_starting_feed.load();
+                if(feed == 0) sb.drawString(F("Move the carriage using the wheel"), 0, 0);
+                else
+                {
+                    char text[48];
+                    snprintf(text, sizeof(text), "The next cut starts with %u.%02u IPM", feed / 100, feed % 100);
+                    sb.drawString(text, 0, 0);
+                }
             }
             else
             {
@@ -478,8 +486,9 @@ void Display::status_bar_runner(void *args)
         }
         else if(_this->_screen == SCREENS::EMS) continue;
         else if(_this->_screen == SCREENS::ALERTS) continue;
-        else if(_this->_screen == SCREENS::SETTINGS) 
+        else if(_this->_screen == SCREENS::SETTINGS || _this->_screen == SCREENS::FEED_SETUP) 
         {
+            if(_this->_screen == SCREENS::FEED_SETUP) _this->render_feed_setup();
             sb.fillSprite(TFT_BLACK);
             sb.setTextColor(BORG_GREEN, TFT_BLACK);
             sb.setFont(&fonts::Font2);
@@ -488,6 +497,8 @@ void Display::status_bar_runner(void *args)
             if((_this->_settings_status & 0x0F) == 0x02) sb.drawString(F("Defaults have been restored. Save is required."), 0, 0); // display defaults restored message
             else if((_this->_settings_status & 0x0F) == 0x01) sb.drawString(F("Settings have been saved"), 0, 0); // display config saved message
             else if((_this->_settings_status & 0xF0) == 0x10) sb.drawString(F("Use the wheel to increment/decrement the value"), 0, 0);
+            else if((_this->_settings_status & 0xF0) == 0x20) sb.drawString(F("Touch an entry or use the wheel"), 0, 0);
+            else if(_this->_screen == SCREENS::FEED_SETUP) sb.drawString(F("Touch Use to start the next cuts with this feed"), 0, 0);
 
             if (xSemaphoreTake(_this->_display_mutex, portMAX_DELAY) == pdTRUE)
             { 

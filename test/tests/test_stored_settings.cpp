@@ -38,13 +38,16 @@ TEST_SUITE("stored settings")
         Config::Jobs().log_feed_load = true;
         Config::save();
         const auto saved = sim.flash;
-        REQUIRE(saved.size() == 4);
+        REQUIRE(saved.size() == 7);
 
         // the tests make the same bytes from the same settings, and the test above shows that those can be loaded
         store_settings<general_settings_t>("general", [](auto&) {});
         store_settings<job_settings_t>("jobs", [](auto& s) { s.log_feed_load = true; });
         store_settings<timeout_settings_t>("timeouts", [](auto& s) { s.task_shutdown_timeout = 4100; });
         store_settings<feeding_settings_t>("feeding", [](auto&) {});
+        store_settings<setup_settings_t>("setup", [](auto&) {});
+        store_settings<material_settings_t>("materials", [](auto&) {});
+        store_settings<blade_settings_t>("blades", [](auto&) {});
         const auto jobs = stored_settings<job_settings_t>("jobs");
         CHECK(jobs.log_feed_load);
         const size_t start = offsetof(settings_t, crc) + 4;
@@ -56,6 +59,14 @@ TEST_SUITE("stored settings")
             CHECK(crc == esp_crc32_le(0, bytes.data() + start, static_cast<uint32_t>(bytes.size() - start)));
             CHECK(bytes.size() == sim.flash[key].size());
         }
+    }
+
+    TEST_CASE("a library item outside of its limits gets its own default back")
+    {
+        store_settings<blade_settings_t>("blades", [](auto& s) { s.items[2].teeth_per_inch_min = 0; s.items[2].teeth_per_inch_max = 11; });
+        Config::initialize();
+        CHECK(Config::Blades().items[2].teeth_per_inch_min == 6);
+        CHECK(Config::Blades().items[2].teeth_per_inch_max == 11);
     }
 
     TEST_CASE("damaged settings are not used")

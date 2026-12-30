@@ -82,6 +82,8 @@ void Controller::begin()
     this->_inputs->register_command(SCREENS::MAIN, 16, std::bind(&Controller::view_settings, this, std::placeholders::_1, std::placeholders::_2), nullptr, true);
     this->_inputs->register_command(SCREENS::MAIN, 17, std::bind(&Controller::view_alerts, this, std::placeholders::_1, std::placeholders::_2), nullptr, true);
 
+    this->_inputs->register_command(SCREENS::MAIN, 18, std::bind(&Controller::view_feed_setup, this, std::placeholders::_1, std::placeholders::_2), nullptr, true);
+
     this->_inputs->register_command(SCREENS::ALERTS, 3, std::bind(&Controller::view_alerts, this, std::placeholders::_1, std::placeholders::_2), nullptr, true);
     this->_inputs->register_command(SCREENS::ALERTS, 2, std::bind(&Controller::view_alerts, this, std::placeholders::_1, std::placeholders::_2), nullptr, true);
     this->_inputs->register_command(SCREENS::ALERTS, 1, std::bind(&Controller::view_alerts, this, std::placeholders::_1, std::placeholders::_2), nullptr, true);
@@ -95,6 +97,12 @@ void Controller::begin()
     this->_inputs->register_command(SCREENS::SETTINGS, 4, (this->_display->get_settings_screens())[1].entry, (this->_display->get_settings_screens())[1].exit, (this->_display->get_settings_screens())[1].name, false);
     this->_inputs->register_command(SCREENS::SETTINGS, 5, (this->_display->get_settings_screens())[2].entry, (this->_display->get_settings_screens())[2].exit, (this->_display->get_settings_screens())[2].name, false);
     this->_inputs->register_command(SCREENS::SETTINGS, 6, (this->_display->get_settings_screens())[3].entry, (this->_display->get_settings_screens())[3].exit, (this->_display->get_settings_screens())[3].name, false);
+    this->_inputs->register_command(SCREENS::SETTINGS, 7, (this->_display->get_settings_screens())[4].entry, (this->_display->get_settings_screens())[4].exit, (this->_display->get_settings_screens())[4].name, false);
+    this->_inputs->register_command(SCREENS::SETTINGS, 8, (this->_display->get_settings_screens())[5].entry, (this->_display->get_settings_screens())[5].exit, (this->_display->get_settings_screens())[5].name, false);
+
+    this->_inputs->register_command(SCREENS::FEED_SETUP, 0, std::bind(&Controller::manage_feed_setup, this, std::placeholders::_1, std::placeholders::_2), nullptr, true);
+    this->_inputs->register_command(SCREENS::FEED_SETUP, 1, std::bind(&Controller::manage_feed_setup, this, std::placeholders::_1, std::placeholders::_2), nullptr, true);
+    this->_inputs->register_command(SCREENS::FEED_SETUP, 2, std::bind(&Controller::manage_feed_setup, this, std::placeholders::_1, std::placeholders::_2), nullptr, true);
     this->_inputs->begin();
 
 
@@ -113,6 +121,7 @@ void Controller::begin()
     this->_inputs->register_wheel_callback([this](int dir, int steps){ _motion->process_wheel_movement(dir, steps);});
     this->_inputs->register_wheel_callback([this](int dir, int steps){ _display->process_alerts_wheel_movement(dir, steps);});
     this->_inputs->register_wheel_callback([this](int dir, int steps){ _display->process_settings_wheel_movement(dir, steps);});
+    this->_inputs->register_wheel_callback([this](int dir, int steps){ _display->process_feed_setup_wheel_movement(dir, steps);});
     this->_inputs->start_monitoring();
 
     this->_motion->set_blade_safety_stop_callback([this](){ 
@@ -197,14 +206,7 @@ void Controller::view_alerts(uint8_t gpio, const char* command)
         if(this->_motion->get_state() != MOTION_STATE::LOCKED) this->_motion->lock();
         else
         {
-            this->_motion->unlock();
-            this->manage_coolant(EXT_GPIO_LUBE_AUTO, "");       // force re-evaluation of coolant state
-            this->manage_air(EXT_GPIO_AIR_AUTO, "");            // force re-evaluation of air state
-            this->manage_lights(EXT_GPIO_LIGHT_COLD, "");       // force re-evaluation of light state
-            this->_display->resume_tasks();
-            this->_inputs->resume_monitoring();
-            this->_display->feeds_and_speeds_overlay(true, this->_motion->feed_rate_ipm(), true, [this](){ return this->_motion->feed_rate_ipm(); });
-            this->_display->start_feed_animation([this](){ return this->_motion->feed_rate_ipm(); });
+            this->resume_main_screen();
         }
     }
     if(gpio == 2 || gpio == 1)
@@ -269,16 +271,96 @@ void Controller::view_settings(uint8_t gpio, const char* command)
         }       
         else
         {
-            this->_motion->unlock();
-            this->manage_coolant(EXT_GPIO_LUBE_AUTO, "");       // force re-evaluation of coolant state
-            this->manage_air(EXT_GPIO_AIR_AUTO, "");            // force re-evaluation of air state
-            this->manage_lights(EXT_GPIO_LIGHT_COLD, "");       // force re-evaluation of light state
-            this->_display->resume_tasks();
-            this->_inputs->resume_monitoring();
-            this->_display->feeds_and_speeds_overlay(true, this->_motion->feed_rate_ipm(), true, [this](){ return this->_motion->feed_rate_ipm(); });
-            this->_display->start_feed_animation([this](){ return this->_motion->feed_rate_ipm(); });
+            this->resume_main_screen();
         }
     }
+}
+
+/**
+ * @brief Opens the feed setup. Not possible during certain operations
+ * 
+ * @param gpio - ID of the touch area
+ * @param command - Command name passed in from the input watcher
+ */
+void Controller::view_feed_setup(uint8_t gpio, const char* command)
+{
+    CommandGuard guard(this->_is_command_running);
+    if(!guard.is_first)
+    {
+        Logger.Info(F("... Another command is still running. Ignoring..."));
+        return;
+    }
+    const uint32_t ems_count = this->_motion->get_ems_count();
+            // to notice an emergency stop while the screen is being drawn.
+    if(!this->_inputs->digitalReadEx(EXT_GPIO_EMS)) return;
+            // do nothing when EMS (active low) is active.
+
+    const char* refusal = nullptr;
+    if(this->_motion->get_state() == MOTION_STATE::HOMING) refusal = "Cannot open the feed setup while homing is in progress";
+    else if(this->_motion->get_state() == MOTION_STATE::FEEDING) refusal = "Cannot open the feed setup while automated cutting is in progress";
+    else if(this->_motion->get_blade_status() == BLADE_STATE::RUNNING) refusal = "Cannot open the feed setup while blade is running";
+    if(refusal != nullptr)
+    {
+        this->_display->show_toast(refusal);
+        Logger.Info_f(F("... %s. Ignore..."), refusal);
+        return;
+    }
+    if(this->_motion->get_state() != MOTION_STATE::IDLE) return;
+
+    this->_display->open_feed_setup();
+    if(this->_motion->get_ems_count() != ems_count) return;     // EMS_change takes care of the display
+    this->_motion->lock();
+}
+
+/**
+ * @brief Handles the buttons of the feed setup
+ * 
+ * @param gpio - 0: go back to the default feed, 1: use the feed that is shown, 2: leave without a change
+ * @param command - Command name passed in from the input watcher
+ */
+void Controller::manage_feed_setup(uint8_t gpio, const char* command)
+{
+    CommandGuard guard(this->_is_command_running);
+    if(!guard.is_first)
+    {
+        Logger.Info(F("... Another command is still running. Ignoring..."));
+        return;
+    }
+    const uint32_t ems_count = this->_motion->get_ems_count();
+            // to notice an emergency stop while the screen is being drawn.
+    if(!this->_inputs->digitalReadEx(EXT_GPIO_EMS)) return;
+            // do nothing when EMS (active low) is active.
+
+    if(gpio == 1)
+    {
+        const float ipm = this->_display->use_feed_setup();
+        if(ipm <= 0) return;                    // the screen says why there is no feed
+        this->_display->show_starting_feed(this->_motion->set_starting_feed(ipm));
+    }
+    if(gpio == 0)
+    {
+        this->_motion->set_starting_feed(0);
+        this->_display->show_starting_feed(0);
+        Logger.Info(F("Feed setup: cuts start with the default feed again."));
+    }
+    this->_display->close_feed_setup();
+    if(this->_motion->get_ems_count() != ems_count) return;     // EMS_change takes care of the display
+    this->resume_main_screen();
+}
+
+/**
+ * @brief Makes the machine usable again after a screen that has locked it, and starts what draws on the main screen.
+ */
+void Controller::resume_main_screen()
+{
+    this->_motion->unlock();
+    this->manage_coolant(EXT_GPIO_LUBE_AUTO, "");       // force re-evaluation of coolant state
+    this->manage_air(EXT_GPIO_AIR_AUTO, "");            // force re-evaluation of air state
+    this->manage_lights(EXT_GPIO_LIGHT_COLD, "");       // force re-evaluation of light state
+    this->_display->resume_tasks();
+    this->_inputs->resume_monitoring();
+    this->_display->feeds_and_speeds_overlay(true, this->_motion->feed_rate_ipm(), true, [this](){ return this->_motion->feed_rate_ipm(); });
+    this->_display->start_feed_animation([this](){ return this->_motion->feed_rate_ipm(); });
 }
 
 /**

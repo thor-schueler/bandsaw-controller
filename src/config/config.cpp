@@ -57,17 +57,20 @@ bool read_config_section(const char* name, T& s)
  * @param name - name of the settings section, used for logging
  * @param s - the settings section to check
  * @param f - the field definitions for the section
+ * @param items - the number of items, for a library
+ * @param item_size - the size of an item in bytes, for a library
  * @remarks Only the in-memory settings are corrected. NVS is updated the next time the settings are saved.
  */
 template<typename T, typename FI>
-void sanitize_section(const char* name, T& s, const FI& f)
+void sanitize_section(const char* name, T& s, const FI& f, size_t items = 1, size_t item_size = 0)
 {
     static_assert(std::is_base_of_v<settings_t, T>, "T must derive from settings_t");
 
     T defaults;
-    for (const auto& field : f)
+    for (size_t i = 0; i < items; ++i) for (const auto& field : f)
     {
-        uint8_t* ptr = reinterpret_cast<uint8_t*>(&s) + field.offset;
+        const size_t offset = field.offset + i * item_size;
+        uint8_t* ptr = reinterpret_cast<uint8_t*>(&s) + offset;
         uint32_t value = 0;
         switch(field.type)
         {
@@ -80,7 +83,7 @@ void sanitize_section(const char* name, T& s, const FI& f)
         if(value >= field.min && value <= field.max) continue;
 
         Logger.Error_f(F("Stored value %u for %s in settings %s is outside of %u to %u. Using the default."), value, field.name, name, field.min, field.max);
-        memcpy(ptr, reinterpret_cast<const uint8_t*>(&defaults) + field.offset, field.size);
+        memcpy(ptr, reinterpret_cast<const uint8_t*>(&defaults) + offset, field.size);
     }
 }
 
@@ -142,11 +145,17 @@ void Config::load()
     read_config_section("general", general);
     read_config_section("jobs", jobs);
     read_config_section("feeding", feeding);
+    read_config_section("setup", setup);
+    read_config_section("materials", materials);
+    read_config_section("blades", blades);
     read_config_section("timeouts", timeouts);
 
     sanitize_section("general", general, general_fields);
     sanitize_section("jobs", jobs, jobs_fields);
     sanitize_section("feeding", feeding, feeding_fields);
+    sanitize_section("setup", setup, setup_fields);
+    sanitize_section("materials", materials, material_fields, MATERIAL_SLOTS, sizeof(material_t));
+    sanitize_section("blades", blades, blade_fields, BLADE_COUNT, sizeof(blade_t));
     sanitize_section("timeouts", timeouts, timeout_fields);
 }
 
@@ -158,6 +167,9 @@ void Config::store()
     this->general.crc = calculate_crc(this->general);
     this->jobs.crc = calculate_crc(this->jobs);
     this->feeding.crc = calculate_crc(this->feeding);
+    this->setup.crc = calculate_crc(this->setup);
+    this->materials.crc = calculate_crc(this->materials);
+    this->blades.crc = calculate_crc(this->blades);
     this->timeouts.crc = calculate_crc(this->timeouts);
 
     Preferences prefs;
@@ -165,6 +177,9 @@ void Config::store()
     prefs.putBytes("general", &general, sizeof(general));
     prefs.putBytes("jobs", &jobs, sizeof(jobs));
     prefs.putBytes("feeding", &feeding, sizeof(feeding));
+    prefs.putBytes("setup", &setup, sizeof(setup));
+    prefs.putBytes("materials", &materials, sizeof(materials));
+    prefs.putBytes("blades", &blades, sizeof(blades));
     prefs.putBytes("timeouts", &timeouts, sizeof(timeouts));
     prefs.end();
 }
@@ -178,6 +193,20 @@ void Config::print()
     print_section("General", Config::General(), general_fields);
     print_section("Jobs", Config::Jobs(), jobs_fields);
     print_section("Dynamic Feeding", Config::Feeding(), feeding_fields);
+    print_section("Feed Setup", Config::Setup(), setup_fields);
+    Logger.Info(F("Materials: chip load (millionths of an inch), highest blade speed (feet per minute), feed force (percent of aluminum), thinnest chip (millionths of an inch)"));
+    for(uint8_t i = 0; i < MATERIAL_COUNT; i++)
+    {
+        const material_t& m = Config::Materials().items[i];
+        Logger.Info_f(F("   %s: %u, %u, %u, %u"), material_names[i], m.chip_load_millionths, m.max_blade_speed, m.feed_force_percent, m.min_chip_millionths);
+    }
+    Logger.Info(F("Blades: chip behind the widest gap (percent of the chip load), fewest teeth in the cut"));
+    for(uint8_t i = 0; i < BLADE_COUNT; i++)
+    {
+        const blade_t& b = Config::Blades().items[i];
+        Logger.Info_f(F("   %s: %u, %u"), blade_name(i, b).c_str(), b.widest_gap_percent, b.min_teeth_in_cut);
+    }
+    Logger.Info(F(""));
     print_section("Timeouts", Config::Timeouts(), timeout_fields);
     if(!Config::_instance->_loaded) Logger.Info("WARNING: configuration has not been loaded!");
 }

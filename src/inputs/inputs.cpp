@@ -26,7 +26,7 @@ std::array<input_entry_t, 20> __inputs_main = {{
     { nullptr, nullptr, EXT_GPIO_EMS, "Emergency Shutdown", false},
     { nullptr, nullptr, 16, "Settings", true},
     { nullptr, nullptr, 17, "Alerts", true},
-    { nullptr, nullptr, 18, "", true},
+    { nullptr, nullptr, 18, "Feed Setup", true},
     { nullptr, nullptr, 19, "", true}
 }};
 
@@ -47,13 +47,20 @@ std::array<input_entry_t, 5> __inputs_ems = {{
     { nullptr, nullptr, 0, "", true }
 }};
 
+std::array<input_entry_t, 3> __inputs_feed_setup = {{
+    { nullptr, nullptr, 0, "Reset", true },
+    { nullptr, nullptr, 1, "Use", true },
+    { nullptr, nullptr, 2, "Return Home", true }
+}};
+
 
 inputs_t __inputs [] = 
 {
     [0] = {__inputs_main.data(), __inputs_main.size(), 17 },
     [1] = {__inputs_alerts.data(), __inputs_alerts.size(), 0},
     [2] = {__inputs_settings.data(), __inputs_settings.size(), 0},
-    [3] = {__inputs_ems.data(), __inputs_ems.size(), 0}
+    [3] = {__inputs_ems.data(), __inputs_ems.size(), 0},
+    [4] = {__inputs_feed_setup.data(), __inputs_feed_setup.size(), 0}
 };
 
 /**
@@ -63,7 +70,7 @@ inputs_t __inputs [] =
 Inputs::Inputs()
 {
     if(Inputs::_pcf8575 == NULL) Inputs::_pcf8575 = new PCF8575(PCF8575_ADDRESS, PCF8575_SDA_PIN, PCF8575_SCL_PIN);
-    _wheel_callbacks.reserve(2);
+    _wheel_callbacks.reserve(4);
     this->_pcf8575_mutex = xSemaphoreCreateMutex();
     __instances++;
 }
@@ -174,7 +181,7 @@ void Inputs::begin()
 
     Logger.Info(F("...   Create various tasks"));
     _wheelRunner_stop_requested.store(false, std::memory_order_release);
-    xTaskCreatePinnedToCore(wheel_runner, "wheelRunner", 3072, this, 1, &_wheelRunner, 1);
+    xTaskCreatePinnedToCore(wheel_runner, "wheelRunner", 3584, this, 1, &_wheelRunner, 1);
 
     Logger.Info(F("...   Done."));
 }

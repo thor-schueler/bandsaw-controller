@@ -23,7 +23,7 @@ touch_area_t main_touch_areas[] = {
   { 0, 225, 63, 256, 64, 225, 73, 256, light_icon, EXT_GPIO_LIGHT_COLD, false},      
   { 0, 225, 63, 256, 64, 225, 73, 256, light_icon, EXT_GPIO_LIGHT_WARM, false},
   { 0, 259, 63, 290, 64, 259, 73, 290, settings_icon, 16, true },
-  { 359, 143, 413, 193, UINT16_MAX, UINT16_MAX, UINT16_MAX, UINT16_MAX, NULL, UINT8_MAX, true },
+  { 359, 143, 413, 193, UINT16_MAX, UINT16_MAX, UINT16_MAX, UINT16_MAX, NULL, 18, true },
   { 416, 143, 464, 193, UINT16_MAX, UINT16_MAX, UINT16_MAX, UINT16_MAX, NULL, 17, true },
 };
 
@@ -44,8 +44,15 @@ touch_area_t settings_touch_areas[] = {
   { 190, 105, 250, 165, UINT16_MAX, UINT16_MAX, UINT16_MAX, UINT16_MAX, NULL, 4, true }, 
   { 275, 105, 335, 165, UINT16_MAX, UINT16_MAX, UINT16_MAX, UINT16_MAX, NULL, 5, true }, 
   { 105, 180, 165, 240, UINT16_MAX, UINT16_MAX, UINT16_MAX, UINT16_MAX, NULL, 6, true },
-  { 190, 180, 250, 240, UINT16_MAX, UINT16_MAX, UINT16_MAX, UINT16_MAX, NULL, 7, false },
-  { 275, 180, 335, 240, UINT16_MAX, UINT16_MAX, UINT16_MAX, UINT16_MAX, NULL, 8, false }
+  { 190, 180, 250, 240, UINT16_MAX, UINT16_MAX, UINT16_MAX, UINT16_MAX, NULL, 7, true },
+  { 275, 180, 335, 240, UINT16_MAX, UINT16_MAX, UINT16_MAX, UINT16_MAX, NULL, 8, true }
+};
+
+touch_area_t feed_setup_touch_areas[] = {
+  { 359, 91, 464, 125, UINT16_MAX, UINT16_MAX, UINT16_MAX, UINT16_MAX, NULL, 0, true },
+  { 359, 127, 464, 160, UINT16_MAX, UINT16_MAX, UINT16_MAX, UINT16_MAX, NULL, 1, true },
+  { 359, 161, 464, 193, UINT16_MAX, UINT16_MAX, UINT16_MAX, UINT16_MAX, NULL, 2, true }, 
+  { 88, 95, 343, 265, UINT16_MAX, UINT16_MAX, UINT16_MAX, UINT16_MAX, NULL, 99, true }
 };
 
 touch_area_t ems_touch_areas[] = {
@@ -68,6 +75,10 @@ touch_screen_t touch_areas[] = {
     [SCREENS::EMS] = {
         ems_touch_areas,
         sizeof(ems_touch_areas) / sizeof(ems_touch_areas[0])
+    },
+    [SCREENS::FEED_SETUP] = {
+        feed_setup_touch_areas,
+        sizeof(feed_setup_touch_areas) / sizeof(feed_setup_touch_areas[0])
     }
 };
 
@@ -179,6 +190,11 @@ Display::~Display()
         vSemaphoreDelete(this->_toast_mutex);
         this->_toast_mutex = NULL;
     }
+    if(this->_feed_setup_mutex != NULL)
+    {
+        vSemaphoreDelete(this->_feed_setup_mutex);
+        this->_feed_setup_mutex = NULL;
+    }
 }
 
 /**
@@ -231,6 +247,7 @@ void Display::begin() {
     Logger.Info(F("....Generating Mutexes"));
     _display_mutex = xSemaphoreCreateMutex(); 
     _toast_mutex = xSemaphoreCreateMutex();
+    _feed_setup_mutex = xSemaphoreCreateMutex();
  
     Logger.Info(F("...   Set touch IRQ input pin"));
     pinMode(TOUCH_IRQ_PIN, INPUT_PULLUP); 
@@ -249,7 +266,7 @@ void Display::begin() {
     Logger.Info(F("...   Setup various tasks"));
     xTaskCreatePinnedToCore(touch_runner, "touchRunner", 4096, this, 1, &_touchRunner, 0);
     xTaskCreatePinnedToCore(alerts_badge_runner, "alertBadgeRunner", 2048, this, 1, &_alertBadgeRunner, 0);
-    xTaskCreatePinnedToCore(status_bar_runner, "statusRunner", 3072, this, 1, &_statusRunner, 0);
+    xTaskCreatePinnedToCore(status_bar_runner, "statusRunner", 3584, this, 1, &_statusRunner, 0);
     
     esp_timer_create_args_t args = {
         .callback = [](void* arg)
@@ -538,7 +555,8 @@ void Display::touch_runner(void* args)
                         // special case handling for complex subscreen that do touch processing themselves
                         if(gpio == 99)
                         {
-                            if(_this->get_current_settings_screen() != SETTING_SCREENS::INVALID) _this->process_settings_screen_touch(x, y);
+                            if(_this->_screen == SCREENS::FEED_SETUP) _this->process_feed_setup_touch(x, y);
+                            else if(_this->get_current_settings_screen() != SETTING_SCREENS::INVALID) _this->process_settings_screen_touch(x, y);
                             else
                             {
                                 continue;

@@ -66,6 +66,8 @@ add_executable(firmware_tests
   tests/test_air_coolant_lights.cpp
   tests/test_alerts.cpp
   tests/test_settings_screen.cpp
+  tests/test_feed_model.cpp
+  tests/test_feed_setup.cpp
   tests/test_stored_settings.cpp
   tests/test_controls.cpp
   tests/test_status_bar.cpp

@@ -143,6 +143,22 @@ class Controller
          */
         void view_settings(uint8_t gpio, const char* command);
 
+        /**
+         * @brief Opens the feed setup. Not possible during certain operations
+         * 
+         * @param gpio - ID of the touch area
+         * @param command - Command name passed in from the input watcher
+         */
+        void view_feed_setup(uint8_t gpio, const char* command);
+
+        /**
+         * @brief Handles the buttons of the feed setup
+         * 
+         * @param gpio - 0: go back to the default feed, 1: use the feed that is shown, 2: leave without a change
+         * @param command - Command name passed in from the input watcher
+         */
+        void manage_feed_setup(uint8_t gpio, const char* command);
+
     private:
 
         /**
@@ -159,6 +175,11 @@ class Controller
          * @brief Shows the emergency screen and pauses everything that draws on the main screen or reacts to the buttons.
          */
         void show_emergency();
+
+        /**
+         * @brief Makes the machine usable again after a screen that has locked it, and starts what draws on the main screen.
+         */
+        void resume_main_screen();
 
         Display* _display = nullptr;
         Inputs* _inputs = nullptr;

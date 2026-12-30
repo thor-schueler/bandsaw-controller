@@ -294,6 +294,22 @@ class Motion
         float feed_rate_ipm();
 
         /**
+         * @brief Gets the feed rate for a step frequency.
+         * 
+         * @param frequency - step frequency in Hz
+         * @return float - the feed rate in inches per minute
+         */
+        static float frequency_to_ipm(float frequency);
+
+        /**
+         * @brief Sets the feed rate that the next cuts start with. The wheel can still change it during a cut. 
+         * 
+         * @param ipm - the feed rate in inches per minute. 0 goes back to the default.
+         * @return float - the feed rate that is used, which is always one that the machine can do.
+         */
+        float set_starting_feed(float ipm);
+
+        /**
          * @brief Gets the cutting metric for the current cut. If the machine is not in cutting mode, it will return 0. 
          * 
          * @return uint32_t - A compound of four different cutting indicators, each a uint8_t: 
@@ -491,6 +507,7 @@ class Motion
         std::atomic<uint16_t> _manual_frequency{800};
         std::atomic<int64_t> _time_stamp{esp_timer_get_time()};
         std::atomic<uint16_t> _frequency{0};
+        std::atomic<uint16_t> _starting_frequency{FREQUENCY_FEED};      // of a cut, after speeding up
         
         bool _should_use_task_for_manual_speed = true;
         volatile bool _home_limit = false;

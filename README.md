@@ -300,7 +300,7 @@ The buttons on the left, from top to bottom:
 
 Blade, Feed and Home also have hardware buttons. The panel on the right shows the feed rate in inches
 per minute (IPM). Touch **Alerts** to open the alerts list. It turns red when there is a new alert.
-The gear symbol next to it does nothing yet.
+Touch the gears above **Auto** to open the [feed setup](#feed-setup).
 
 The bar at the bottom shows what is running: blade, feed, coolant and air, in that order.
 
@@ -328,6 +328,44 @@ running.
 Touch **Blade** or press its button to start or stop the blade. It does not start while homing, at
 the feed limit, or while the alerts or settings are open. In this picture, coolant and air are set to
 Auto, so they started with the blade.
+
+### Feed setup
+
+![Feed setup](docs/images/feed-setup.png)
+
+This works out a feed to start a cut with. Touch **Material** or **Blade** to pick from a list, and
+**Height** to set the height of the stock along the blade with the handwheel, in steps of 1/16 inch. For
+round stock, use the diameter. Set **Blade Speed** in the [settings](#settings) once before the first use.
+
+- **Use** starts the next cuts with this feed, and the bar at the bottom of the main screen shows it.
+- **Reset** goes back to the default of 1.18 IPM.
+- **Return** leaves without a change.
+
+The feed stays the same for every cut until you change it here. After a restart, it is the default
+again, but the feed setup still shows your last choices. The handwheel changes the feed during a cut as
+before, also above the calculated one.
+
+The feed is the slowest of these, and the line below it says which one it was:
+
+| Limit | Calculation |
+| --- | --- |
+| Chip load | chip load x average TPI x blade speed x 12 |
+| Widest tooth gap | The tooth behind the widest gap of a mixed pitch blade cuts at most 1.5 times the chip load (Widest Gap Percent) |
+| Space in the gullets | The chip of a tooth, over the whole height, fills at most 3% (Gullet Fill Percent) of the square of the smallest pitch before it curls |
+| Feed force | Aluminum Feed / height in inches / feed force of the material. For 1 inch of aluminum it is Aluminum Feed, 1.60 IPM by default |
+| Top speed of the saw | 2.95 IPM |
+
+It also warns about a blade that is fast for the material, fewer than 3 teeth in the cut, thin
+chips, and feeds below 0.6 IPM, where the stall warning does not work. All limits except the top speed
+are in the [settings](#settings).
+
+**These are starting points, so watch the first cut.** The chip loads of the metals are worked out from
+the cutting rates in the charts of [Sawblade.com](https://sawblade.com/tech-tips/band-saw-blade-speed-and-feed-chart)
+and [Starrett](https://www.starrett.com/docs/default-source/user-guides/band-saw-blades/starrett-band-saw-blade-reference-guide_bulletin-1037.pdf),
+with the Starrett rates scaled down from production saws. The chip load of plastic, the feed force
+of the materials, the gullet limit and the limits for the warnings are estimates. **Aluminum Feed X100**
+in the settings is what the saw itself can take: the fastest feed that cuts aluminum of 1 inch without
+the slide binding or the blade drifting. The calculation is in `src/feed/feed_model.cpp`.
 
 ### Cutting with automatic feed
 
@@ -408,6 +446,16 @@ need to save them.
 | Dynamic Feeding | Stall Limit Percent | 70 | Shows STALL RISK when the load reading falls to this share of the reading without stock. From 30 to 90, in steps of 5. |
 | Dynamic Feeding | Stall Clear Percent | 85 | The smoothed reading must stay above this share before STALL RISK goes away. From 40 to 95, in steps of 5. The stall limit is used if it is higher. |
 | Dynamic Feeding | Stall Clear Time | 2000 | How long it must stay there, in milliseconds. From 500 to 10000, in steps of 500. |
+| Dynamic Feeding | Blade Speed | 0 | Speed of the blade in feet per minute, for the feed setup. From 0 to 5000, in steps of 5. 0 means not set. It is the wheel diameter in inches x 0.262 x the wheel's revolutions per minute. |
+| Dynamic Feeding | Aluminum Feed X100 | 160 | Fastest feed that cuts aluminum of 1 inch without the slide binding or the blade drifting, in 1/100 IPM. From 15 to 295, in steps of 5. The feed setup uses it for the feed force of all cuts. |
+| Dynamic Feeding | Gullet Fill Percent | 3 | How much of the square of the tooth pitch the chip of one tooth can fill before it curls. From 1 to 20. Lower it if tall stock packs the gullets. |
+| Materials | Chip Load Millionths | By material | What a tooth should cut, in millionths of an inch |
+| Materials | Max Blade Speed | By material | The feed setup warns above this speed, in feet per minute. 0 means no limit. |
+| Materials | Feed Force Percent | By material | Force to push the stock for the same cut, compared with aluminum |
+| Materials | Min Chip Millionths | By material | The feed setup warns below this chip, in millionths of an inch |
+| Blades | Teeth Per Inch Min and Max | By blade | Pitch of the blade. The same value twice for an even pitch, 10 and 14 for a 10/14 blade. |
+| Blades | Widest Gap Percent | 150 | How large the chip behind the widest gap of a mixed pitch blade may be, compared with the chip load |
+| Blades | Min Teeth In Cut | 3 | The feed setup warns below this |
 | Timeouts | Task Shutdown Timeout | 2000 | How long to wait for a task to stop, in milliseconds. From 1500 to 10000, in steps of 100. |
 
 | General | Jobs |
@@ -417,6 +465,13 @@ need to save them.
 | Timeouts | Dynamic Feeding |
 | --- | --- |
 | ![Timeouts](docs/images/settings-timeouts.png) | ![Dynamic Feeding](docs/images/settings-dynamic-feeding.png) |
+
+| Materials | Blades |
+| --- | --- |
+| ![Materials](docs/images/settings-materials.png) | ![Blades](docs/images/settings-blades.png) |
+
+**Materials** and **Blades** are libraries. Pick an entry at the top, then change its values. There are
+11 materials and 3 custom ones, and 8 blades. A blade is named after its number and its teeth.
 
 **Restart Controller** in the General section restarts the ESP32 after a confirmation, without
 unplugging anything. Use it to see the startup lines in the serial log, which stays connected.

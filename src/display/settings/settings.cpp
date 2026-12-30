@@ -7,6 +7,7 @@
 #include "src/display/checkbox/checkbox.h"
 #include "src/display/number/number.h"
 #include "src/display/push_button/push_button.h"
+#include "src/display/select/select.h"
 #include "src/inputs/inputs.h"
 #include "src/config/config.h"
 #include "src/display/dialog/dialog.h"
@@ -23,20 +24,20 @@ const static uint8_t SETTINGS_ICON_W = 87;
 const static uint8_t SETTINGS_ICON_H = 75;
 
 
-settings_t dummy;
 std::array<IBase*, 10> __controls {};
 std::array<setting_screen_t, 6> __screens = {{    
     { 3, SETTING_SCREENS::GENERAL, "General", settings_general, 0, 0, Config::General(), settings_variant_t(Config::General()), general_fields, std::size(general_fields), nullptr, nullptr},
     { 4, SETTING_SCREENS::JOBS, "Jobs", settings_jobs, 0, 1, Config::Jobs(), settings_variant_t(Config::Jobs()), jobs_fields, std::size(jobs_fields), nullptr, nullptr},
     { 5, SETTING_SCREENS::TIMEOUTS, "Timeouts", settings_timeouts, 0, 2, Config::Timeouts(), settings_variant_t(Config::Timeouts()), timeout_fields, std::size(timeout_fields), nullptr, nullptr},
     { 6, SETTING_SCREENS::DYNAMIC_FEEDING, "Dynamic Feeding", settings_dynamic_feeding, 1, 0, Config::Feeding(), settings_variant_t(Config::Feeding()), feeding_fields, std::size(feeding_fields), nullptr, nullptr},
-    { 7, SETTING_SCREENS::INVALID, "", nullptr, 0, 0, dummy, dummy, nullptr, 0, nullptr, nullptr},
-    { 8, SETTING_SCREENS::INVALID, "", nullptr, 0, 0, dummy, dummy, nullptr, 0, nullptr, nullptr}
+    { 7, SETTING_SCREENS::MATERIALS, "Materials", settings_materials, 1, 1, Config::Materials(), settings_variant_t(Config::Materials()), material_fields, std::size(material_fields), nullptr, nullptr, MATERIAL_COUNT, sizeof(material_t)},
+    { 8, SETTING_SCREENS::BLADES, "Blades", settings_blades, 1, 2, Config::Blades(), settings_variant_t(Config::Blades()), blade_fields, std::size(blade_fields), nullptr, nullptr, BLADE_COUNT, sizeof(blade_t)}
 }};
 setting_screens_t __current_screen = SETTING_SCREENS::INVALID;
 bool __needs_saving = false;
 LGFX_Sprite *__s = nullptr;
 IBase* __focus_control = nullptr;
+Select* __item_select = nullptr;        // selects the item in a library. One of the __controls.
 
 /**
  * @brief Local helper to replace the underscores in a string with spaces and to capitalize each word
@@ -90,6 +91,8 @@ void Display::toggle_settings(bool force_on)
                     case SETTING_SCREENS::JOBS: _s.new_settings = settings_variant_t(Config::Jobs()); break;
                     case SETTING_SCREENS::DYNAMIC_FEEDING: _s.new_settings = settings_variant_t(Config::Feeding()); break;
                     case SETTING_SCREENS::TIMEOUTS: _s.new_settings = settings_variant_t(Config::Timeouts()); break;
+                    case SETTING_SCREENS::MATERIALS: _s.new_settings = settings_variant_t(Config::Materials()); break;
+                    case SETTING_SCREENS::BLADES: _s.new_settings = settings_variant_t(Config::Blades()); break;
                     default:
                         _s.new_settings = _s.settings;
                 }
@@ -156,6 +159,17 @@ void Display::toggle_settings(bool force_on)
     __current_screen = SETTING_SCREENS::INVALID;
 }
 
+/**
+ * @brief Frees the memory that the settings keep if they were left by an emergency stop. Not while they are open. 
+ */
+void Display::release_settings()
+{
+    if(__s == nullptr) return;
+    if(__s->getBuffer() != nullptr) __s->deleteSprite();
+    delete __s;
+    __s = nullptr;
+}
+
 /** 
  * @brief Draws the main canvas of the settings screen
  */
@@ -167,6 +181,7 @@ void Display::draw_settings_canvas()
 
     // ensure previous controls are deleted if necessary
     __focus_control = nullptr;
+    __item_select = nullptr;
     for(uint8_t i=0; i<__controls.size(); i++) if(__controls[i] != nullptr) { delete __controls[i]; __controls[i] = nullptr; } 
 
     for (const auto& s : __screens) 
@@ -223,16 +238,39 @@ void Display::draw_settings(const settings_t& value, const field_info_t* fields,
         __s = new LGFX_Sprite(this);
         __s->setColorDepth(16);
     }
-    if(__s->getBuffer() != nullptr) __s->deleteSprite();
-    __s->createSprite(HOMING_W, HOMING_H);
+    if(__s->getBuffer() == nullptr) __s->createSprite(HOMING_W, HOMING_H);
     __s->fillSprite(TFT_BLACK);
     uint16_t y = 0;
+
+    setting_screen_t* ps = nullptr;
+    for(auto &s : __screens) if(s.section == __current_screen) { ps = &s; break; }
+    const bool is_library = ps != nullptr && ps->items > 0;
+    if(is_library && __item_select == nullptr)
+    {
+        const auto get_name = [ps](uint8_t i)
+        {
+            const blade_settings_t* blades = std::get_if<blade_settings_t>(&ps->new_settings);
+            return blades != nullptr ? blade_name(i, blades->items[i]) : material_name(i);
+        };
+        __item_select = new Select("item", "Edit", ps->items, get_name, 50);
+        __item_select->on_change = std::bind(&Display::on_control_change, this, std::placeholders::_1);
+        __item_select->on_focus = std::bind(&Display::on_focus, this, std::placeholders::_1, std::placeholders::_2);
+        __controls[fields_size] = __item_select;
+    }
+    if(is_library && __item_select->is_open())
+    {
+        __item_select->show_list(*__s);
+        this->push_settings();
+        return;
+    }
+    if(is_library) y += __item_select->show(*__s, 0, y, HOMING_W) + 5;
+    const size_t item_offset = is_library ? __item_select->value() * ps->item_size : 0;
 
     for (size_t i=0; i < fields_size; ++i)
     {
         bool should_initialize = false;
         const field_info_t field = fields[i];
-        const uint8_t* ptr = reinterpret_cast<const uint8_t*>(&value) + field.offset;
+        const uint8_t* ptr = reinterpret_cast<const uint8_t*>(&value) + field.offset + item_offset;
         if(__controls[i] == nullptr) should_initialize = true;
         switch(field.type)
         {
@@ -262,6 +300,7 @@ void Display::draw_settings(const settings_t& value, const field_info_t* fields,
                 __controls[i]->on_change = std::bind(&Display::on_control_change, this, std::placeholders::_1);
                 __controls[i]->on_focus = std::bind(&Display::on_focus, this, std::placeholders::_1, std::placeholders::_2);
             }
+            else if(is_library) __controls[i]->copy_from(ptr);      // could be for another item now
             y += __controls[i]->show(*__s, 0, y, HOMING_W);  
         }
     }
@@ -277,7 +316,14 @@ void Display::draw_settings(const settings_t& value, const field_info_t* fields,
         }
         button->show(*__s, 0, y, HOMING_W);
     }
+    this->push_settings();
+}
 
+/**
+ * @brief Shows what has been drawn for the settings section 
+ */
+void Display::push_settings()
+{
     if(xSemaphoreTake(this->_display_mutex, portMAX_DELAY) == pdTRUE)
     { 
         __s->pushSprite(SETTINGS_X, SETTINGS_Y);
@@ -324,11 +370,12 @@ void Display::save_settings(uint8_t gpio, const char*)
     {
         std::visit([&](auto& ns)
         {
-            for (size_t i=0; i < s.fields_size; ++i)
+            for (size_t i=0; i < s.fields_size * std::max<size_t>(s.items, 1); ++i)
             {
-                const field_info_t field = s.fields[i];
-                uint8_t* ptr_dst = reinterpret_cast<uint8_t*>(&(s.settings)) + field.offset;
-                uint8_t* ptr_src = reinterpret_cast<uint8_t*>(&ns) + field.offset;
+                const field_info_t field = s.fields[i % s.fields_size];
+                const size_t offset = field.offset + i / s.fields_size * s.item_size;
+                uint8_t* ptr_dst = reinterpret_cast<uint8_t*>(&(s.settings)) + offset;
+                uint8_t* ptr_src = reinterpret_cast<uint8_t*>(&ns) + offset;
                 memcpy(ptr_dst, ptr_src, field.size);
             }
         }, s.new_settings);
@@ -355,15 +402,18 @@ void Display::default_settings(uint8_t gpio, const char*)
         if(s.section == SETTING_SCREENS::JOBS) def = new job_settings_t();
         if(s.section == SETTING_SCREENS::DYNAMIC_FEEDING) def = new feeding_settings_t();
         if(s.section == SETTING_SCREENS::TIMEOUTS) def = new timeout_settings_t();
+        if(s.section == SETTING_SCREENS::MATERIALS) def = new material_settings_t();
+        if(s.section == SETTING_SCREENS::BLADES) def = new blade_settings_t();
         if(def != nullptr)
         {
             std::visit([&](auto& ns)
             {
-                for (size_t i=0; i < s.fields_size; ++i)
+                for (size_t i=0; i < s.fields_size * std::max<size_t>(s.items, 1); ++i)
                 {
-                    const field_info_t field = s.fields[i];
-                    uint8_t* ptr_dst = reinterpret_cast<uint8_t*>(&ns) + field.offset;
-                    uint8_t* ptr_src = reinterpret_cast<uint8_t*>(def) + field.offset;
+                    const field_info_t field = s.fields[i % s.fields_size];
+                    const size_t offset = field.offset + i / s.fields_size * s.item_size;
+                    uint8_t* ptr_dst = reinterpret_cast<uint8_t*>(&ns) + offset;
+                    uint8_t* ptr_src = reinterpret_cast<uint8_t*>(def) + offset;
                     memcpy(ptr_dst, ptr_src, field.size);
                 }
             }, s.new_settings);
@@ -371,7 +421,8 @@ void Display::default_settings(uint8_t gpio, const char*)
         }
     }
     __needs_saving = true;
-    if(__current_screen != SETTING_SCREENS::INVALID)
+    if(__item_select != nullptr) this->redraw_library();    // loads the values again and keeps the selected item
+    else if(__current_screen != SETTING_SCREENS::INVALID)
     {
         // the controls of an open section keep their own values, so create them again.
         __focus_control = nullptr;
@@ -395,6 +446,17 @@ void Display::process_settings_screen_touch(uint16_t x, uint16_t y)
     // coordinate. 
     this->_settings_status &= 0x0F;     // retain the lower 4 bits. Upper 4 bits are control messages
     __focus_control = nullptr;
+    if(__item_select != nullptr)
+    {
+        // the open list covers the other controls.
+        const bool was_open = __item_select->is_open();
+        __item_select->process_touch(x-SETTINGS_X, y-SETTINGS_Y);
+        if(was_open || __item_select->is_open())
+        {
+            this->redraw_library();
+            return;
+        }
+    }
     for(auto c : __controls) if(c != nullptr) c->process_touch(x-SETTINGS_X, y-SETTINGS_Y);  
 }
 
@@ -442,11 +504,17 @@ bool Display::process_restart_request()
 void Display::on_control_change(IBase* src)
 {
     if(__current_screen == SETTING_SCREENS::INVALID) return;
+    if(src == __item_select)        // shows another item, but does not change anything
+    {
+        this->redraw_library();
+        return;
+    }
 
     setting_screen_t *ps = nullptr;
     for(auto &s : __screens) if(s.section == __current_screen) { ps = &s; break; }
     const field_info_t* fields = ps->fields;
     const size_t size = ps->fields_size; 
+    const size_t item_offset = __item_select != nullptr ? __item_select->value() * ps->item_size : 0;
 
     std::visit([&](auto& settings)
     {
@@ -455,7 +523,7 @@ void Display::on_control_change(IBase* src)
             const field_info_t field = fields[i];
             if(src->name() != field.name) continue;
 
-            uint8_t* ptr = reinterpret_cast<uint8_t*>(&settings) + field.offset;
+            uint8_t* ptr = reinterpret_cast<uint8_t*>(&settings) + field.offset + item_offset;
             switch(field.type)
             {
                 case field_type_t::bool_t: if(src->has_changes()) *reinterpret_cast<bool*>(ptr) = (static_cast<Checkbox*>(src))->value(); break;
@@ -471,11 +539,19 @@ void Display::on_control_change(IBase* src)
         }
     },
     ps->new_settings);
-    if(xSemaphoreTake(this->_display_mutex, portMAX_DELAY) == pdTRUE)
-    { 
-        __s->pushSprite(SETTINGS_X, SETTINGS_Y);
-        xSemaphoreGive(this->_display_mutex);
-    }    
+    if(__item_select != nullptr) this->redraw_library();        // the name of a blade depends on its values
+    else this->push_settings();
+}
+
+/**
+ * @brief Draws the section again that shows a library
+ */
+void Display::redraw_library()
+{
+    for(auto &s : __screens)
+    {
+        if(s.section == __current_screen) std::visit([&](auto& ns) { this->draw_settings(ns, s.fields, s.fields_size); }, s.new_settings);
+    }
 }
 
 /**

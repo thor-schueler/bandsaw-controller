@@ -22,10 +22,10 @@ uint8_t Number<T>::show(LGFX_Sprite &sprite, uint16_t top_x, uint16_t top_y, uin
     this->volatile_y1 = top_y+2;
 
     uint8_t h = this->draw_wrapped_text(sprite, this->_description.c_str(), top_x, volatile_y1+2, volatile_x1 );
-    int32_t l = sprite.textWidth(String(this->_value));
+    int32_t l = sprite.textWidth(this->text());
 
     sprite.drawRect(volatile_x1+5, volatile_y1, ENTRY_WIDTH, ENTRY_HEIGHT, BORG_GREEN);   
-    sprite.drawNumber(this->_value, volatile_x1+ENTRY_WIDTH+2-l, volatile_y1+3);
+    sprite.drawString(this->text(), volatile_x1+ENTRY_WIDTH+2-l, volatile_y1+3);
 
     h = (h > (ENTRY_HEIGHT + ENTRY_PADDING) ? h : (ENTRY_HEIGHT + ENTRY_PADDING)); 
     this->_y2 = top_y + h;
@@ -42,10 +42,10 @@ uint8_t Number<T>::show(LGFX_Sprite &sprite, uint16_t top_x, uint16_t top_y, uin
 template<typename T>
 void Number<T>::redraw_volatiles(LGFX_Sprite &sprite) 
 {
-    int32_t l = sprite.textWidth(String(this->_value));
+    int32_t l = sprite.textWidth(this->text());
     sprite.fillRect(volatile_x1+5, volatile_y1, ENTRY_WIDTH, ENTRY_HEIGHT, TFT_BLACK);
     sprite.drawRect(volatile_x1+5, volatile_y1, ENTRY_WIDTH, ENTRY_HEIGHT, BORG_GREEN);
-    sprite.drawNumber(this->_value, volatile_x1+ENTRY_WIDTH+2-l, volatile_y1+3);
+    sprite.drawString(this->text(), volatile_x1+ENTRY_WIDTH+2-l, volatile_y1+3);
     this->_has_changes = false;
 }
 

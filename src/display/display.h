@@ -140,6 +140,9 @@ extern const uint16_t settings_general[] PROGMEM;
 extern const uint16_t settings_jobs[] PROGMEM;
 extern const uint16_t settings_timeouts[] PROGMEM;
 extern const uint16_t settings_dynamic_feeding[] PROGMEM;
+extern const uint16_t settings_materials[] PROGMEM;
+extern const uint16_t settings_blades[] PROGMEM;
+extern const uint16_t feed_setup_controls[] PROGMEM;
 
 extern const size_t homing_title_size;
 extern const size_t homing_size;
@@ -186,7 +189,8 @@ typedef enum SCREENS
   MAIN = 0,
   ALERTS = 1,
   SETTINGS = 2, 
-  EMS = 3
+  EMS = 3,
+  FEED_SETUP = 4
 } screens_t;
 
 /**
@@ -199,11 +203,13 @@ typedef enum SETTING_SCREENS
   GENERAL = 1,
   JOBS = 2,
   TIMEOUTS = 3,
-  DYNAMIC_FEEDING = 4
+  DYNAMIC_FEEDING = 4,
+  MATERIALS = 5,
+  BLADES = 6
 } setting_screens_t;
 
 
-using settings_variant_t = std::variant<settings_t, general_settings_t, timeout_settings_t, job_settings_t, feeding_settings_t>;
+using settings_variant_t = std::variant<settings_t, general_settings_t, timeout_settings_t, job_settings_t, feeding_settings_t, material_settings_t, blade_settings_t>;
 
 /**
  * @brief Define the attributes of a settings subscreen
@@ -223,6 +229,8 @@ typedef struct
   const size_t fields_size;
   std::function<void(uint8_t gpio, const char*)> entry;
   std::function<void(uint8_t gpio, const char*)> exit;
+  const uint8_t items = 0;            // only for a library: number and size of its items. The fields are those of the first item.
+  const size_t item_size = 0;
 } setting_screen_t;
 
 /**
@@ -525,6 +533,37 @@ public:
      * @param force_on - true to force the settings display on. Defaults to false. 
      */
     void toggle_settings(bool force_on=false);
+
+    /**
+     * @brief Opens the feed setup, which calculates a feed from the material, the blade and the height of the stock.
+     */
+    void open_feed_setup();
+
+    /**
+     * @brief Closes the feed setup and shows the main screen
+     */
+    void close_feed_setup();
+
+    /**
+     * @brief Gets the feed that the feed setup shows. Also remembers what it is based on for the next time.
+     * 
+     * @return float - the feed in inches per minute, 0 if there is none for this cut
+     */
+    float use_feed_setup();
+
+    /**
+     * @brief Shows on the main screen which feed the next cuts start with
+     * 
+     * @param ipm - the feed in inches per minute, 0 to not show it
+     */
+    void show_starting_feed(float ipm) { this->_starting_feed.store(lroundf(ipm * 100)); }
+
+    /**
+     * @brief Processes wheel movement events for the feed setup.
+     * @param direction - the direction of the wheel movement.
+     * @param steps - the number of steps moved.
+     */
+    void process_feed_setup_wheel_movement(int direction, int steps);
 
     /**
      * @brief Processes wheel movement events for the alerts state.
@@ -959,6 +998,16 @@ public:
     void draw_settings(const settings_t& value, const field_info_t* fields, size_t fields_size );
 
     /**
+     * @brief Shows what has been drawn for the settings section 
+     */
+    void push_settings();
+
+    /**
+     * @brief Draws the section again that shows a library
+     */
+    void redraw_library();
+
+    /**
      * @brief Callback called when a control changes its value. Initiates saving to settings
      * and redrawing the control
      * 
@@ -973,6 +1022,31 @@ public:
      * @param status - The control status message code used for the status bar. 
      */
     void on_focus(IBase* src, uint8_t status);
+    #pragma endregion
+
+    #pragma region feed setup methods
+    /**
+     * @brief Process touch input for the feed setup
+     * @param x - touch x coordinate
+     * @param y - touch y coordinate
+     */
+    void process_feed_setup_touch(uint16_t x, uint16_t y);
+
+    /**
+     * @brief Draws the feed setup if something has changed. Only the status bar task calls this, so that touch and the
+     * wheel do not have to wait for each other, and need no stack for it.
+     */
+    void render_feed_setup();
+
+    /**
+     * @brief Frees the memory of the feed setup
+     */
+    void release_feed_setup();
+
+    /**
+     * @brief Frees the memory that the settings keep if they were left by an emergency stop 
+     */
+    void release_settings();
     #pragma endregion
 
     lgfx::Panel_ST7796 _panel;
@@ -993,6 +1067,7 @@ public:
     std::atomic<bool> _suspend_cutting_chart {false};
     std::atomic<bool> _restart_requested {false};
     std::atomic<bool> _is_emergency {false};
+    std::atomic<uint16_t> _starting_feed {0};       // in 1/100 IPM
     volatile bool _use_manual_feed_smoothing = false;
 
     std::atomic<uint8_t> _status {0};               // flags, see set_status_flags. Several tasks and interrupts change them.
@@ -1000,6 +1075,7 @@ public:
     volatile uint8_t _settings_status = 0x00;
     volatile SemaphoreHandle_t _display_mutex;
     SemaphoreHandle_t _toast_mutex = NULL;
+    volatile SemaphoreHandle_t _feed_setup_mutex = NULL;        // take it before _display_mutex
     TaskHandle_t _touchRunner = NULL;
     TaskHandle_t _homing_animation = NULL;
     TaskHandle_t _fas_runner = NULL;

@@ -879,6 +879,7 @@ void Motion::cutting_runner(void * args)
     const uint8_t stall_limit_percent = Config::Feeding().stall_limit_percent;
     const uint8_t stall_clear_percent = std::max(stall_limit_percent, Config::Feeding().stall_clear_percent);
     const uint32_t stall_clear_time = Config::Feeding().stall_clear_time;
+    const uint16_t starting_frequency = _this->_starting_frequency.load();
     const bool log_load = Config::Jobs().log_feed_load;     // read once, so that a feed is either logged completely or not at all
 
     Logger.Info(F("... Starting feeding and cutting task"));
@@ -924,13 +925,13 @@ void Motion::cutting_runner(void * args)
         }
         has_moved = true;
 
-        if(_this->_frequency >= FREQUENCY_FEED) startup_complete = true;    // the wheel can get there first
+        if(_this->_frequency >= starting_frequency) startup_complete = true;    // the wheel can get there first
         if(!startup_complete)                                           // ramp up feed from 0
         {                                                               // to avoid shocking the motor
             _this->_frequency += FREQUENCY_FEED_INCREMENT;
-            if(_this->_frequency >= FREQUENCY_FEED) 
+            if(_this->_frequency >= starting_frequency) 
             {
-                _this->_frequency = FREQUENCY_FEED;
+                _this->_frequency = starting_frequency;
                 startup_complete = true;
             }
             ledc_set_freq(LEDC_HIGH_SPEED_MODE, LEDC_TIMER_0, _this->_frequency); 
@@ -1220,6 +1221,32 @@ void Motion::manual_feed_runner(void* args)
     _this->_manual_feed_task = NULL;
     _this->_manual_feed_runner_stop_requested.store(false, std::memory_order_release);
     vTaskDelete(NULL);
+}
+
+/**
+ * @brief Gets the feed rate for a step frequency.
+ * 
+ * @param frequency - step frequency in Hz
+ * @return float - the feed rate in inches per minute
+ */
+float Motion::frequency_to_ipm(float frequency)
+{
+    const float microsteps_per_rev = MOTOR_STEPS_PER_REV * (MOTOR_MICROSTEPS == 0 ? 1 : MOTOR_MICROSTEPS);
+    const float screw_rev_per_microstep = GEAR_RATIO / microsteps_per_rev;
+    return frequency * screw_rev_per_microstep * LEADSCREW_LEAD_MM * 60.0f / MM_PER_INCH;
+}
+
+/**
+ * @brief Sets the feed rate that the next cuts start with. The wheel can still change it during a cut. 
+ * 
+ * @param ipm - the feed rate in inches per minute. 0 goes back to the default.
+ * @return float - the feed rate that is used, which is always one that the machine can do.
+ */
+float Motion::set_starting_feed(float ipm)
+{
+    const long frequency = ipm > 0 ? static_cast<long>(ipm / frequency_to_ipm(1)) : FREQUENCY_FEED;      // rounded down
+    this->_starting_frequency.store(constrain(frequency, static_cast<long>(FREQUENCY_FEED_MIN), static_cast<long>(FREQUENCY_FEED_MAX)));
+    return frequency_to_ipm(this->_starting_frequency.load());
 }
 
 /**

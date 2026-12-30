@@ -321,16 +321,95 @@ TEST_SUITE("settings screen")
         CHECK(saw.shows("70"));
         CHECK(saw.shows("85"));
         CHECK(saw.shows("2000"));
+        CHECK(saw.shows("Aluminum Feed X100"));
+        CHECK(saw.shows("160"));
+        CHECK(saw.shows("Gullet Fill Percent"));
+        saw.tap(315, 95 + 125 + 10);            // the last one is still inside of the work area
+        saw.turn_wheel(2);
+        CHECK(saw.shows("5"));
         saw.tap(315, 105);
         saw.turn_wheel(1);
         CHECK(saw.shows("75"));
         tap_save(saw);
         CHECK(stored_settings<feeding_settings_t>("feeding").stall_limit_percent == 75);
+        CHECK(stored_settings<feeding_settings_t>("feeding").gullet_fill_percent == 5);
         CHECK(Config::Feeding().stall_limit_percent == 75);
         tap_defaults(saw);
         tap_save(saw);
         CHECK(stored_settings<feeding_settings_t>("feeding").stall_limit_percent == 70);
         CHECK(stored_settings<feeding_settings_t>("feeding").stall_clear_time == 2000);
+    }
+
+    TEST_CASE("the materials can be changed and saved")
+    {
+        Saw saw;
+        saw.tap_settings();
+        CHECK(saw.shows(settings_materials, 88 + 8 + 87, 95 + 8 + 75, 59, 59));
+        saw.tap(220, 210);
+        CHECK(saw.shows(" - Materials"));
+        CHECK(saw.shows("Aluminum"));
+        CHECK(saw.shows("Chip Load Millionths"));
+        CHECK(saw.shows("200"));
+        saw.tap(250, 105);                      // open the list
+        CHECK(saw.shows("Plastic"));
+        CHECK_FALSE(saw.shows("Chip Load Millionths"));
+        saw.tap(150, 95 + 14 + 28 * 4);
+        CHECK(saw.shows("Stainless Steel"));
+        CHECK(saw.shows("150"));
+        CHECK(saw.shows("120"));
+        saw.tap(315, 137);                      // chip load
+        saw.turn_wheel(-2);
+        CHECK(saw.shows("130"));
+        tap_save(saw);
+        const auto stored = stored_settings<material_settings_t>("materials");
+        CHECK(stored.items[4].chip_load_millionths == 130);
+        CHECK(stored.items[4].max_blade_speed == 120);
+        CHECK(stored.items[0].chip_load_millionths == 200);
+        CHECK(Config::Materials().items[4].chip_load_millionths == 130);
+        tap_defaults(saw);
+        CHECK(saw.shows("Stainless Steel"));    // still the same material
+        CHECK(saw.shows("150"));
+        tap_save(saw);
+        CHECK(stored_settings<material_settings_t>("materials").items[4].chip_load_millionths == 150);
+        CHECK(stored_settings<material_settings_t>("materials").items[5].chip_load_millionths == 300);
+    }
+
+    TEST_CASE("the name of a blade follows its teeth")
+    {
+        Saw saw;
+        saw.tap_settings();
+        CHECK(saw.shows(settings_blades, 88 + 8 + 174, 95 + 8 + 75, 59, 59));
+        saw.tap(305, 210);
+        CHECK(saw.shows("1: 3 TPI"));
+        saw.tap(250, 105);
+        saw.turn_wheel(7);
+        saw.tap(150, 95 + 14 + 28 * 5);
+        CHECK(saw.shows("8: 24 TPI"));
+        saw.tap(315, 137);
+        saw.turn_wheel(-4);
+        CHECK(saw.shows("8: 20/24 TPI"));
+        tap_save(saw);
+        CHECK(stored_settings<blade_settings_t>("blades").items[7].teeth_per_inch_min == 20);
+        CHECK(stored_settings<blade_settings_t>("blades").items[0].teeth_per_inch_min == 3);
+        tap_return(saw);
+        tap_return(saw);
+        saw.run_ms(500);
+        CHECK(is_on_main_screen(saw));
+    }
+
+    TEST_CASE("looking at the libraries does not change anything")
+    {
+        Saw saw;
+        saw.tap_settings();
+        saw.tap(220, 210);
+        saw.tap(250, 105);
+        saw.turn_wheel(3);
+        saw.tap(150, 95 + 14);
+        tap_return(saw);
+        tap_return(saw);
+        saw.run_ms(500);
+        CHECK_FALSE(saw.shows_dialog());
+        CHECK(is_on_main_screen(saw));
     }
 
     TEST_CASE("only the general settings have the restart button")
