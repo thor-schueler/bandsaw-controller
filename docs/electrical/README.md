@@ -218,10 +218,14 @@ They were redrawn from the original hand layouts of the [main board](bandsaw.con
 3. **VM and GND of the TMC2209 are swapped.** The hand layout has them the other way round. On the usual
    module, VM is the corner pin opposite EN. Compare this with the print on your module before you power it,
    because reversed supply destroys it.
-4. **Added parts:** the Schottky and Zener diodes, and 100 nF at each limit switch input. Their positions, and
-   the routes of the swapped pins, are suggestions. The finished board may differ **(open)**.
+4. **Schottky diode:** under the TMC2209, where it interrupts the 24 V trace. The Zener diode and the 1 µF
+   capacitor are close to it.
+5. **100 nF capacitors:** right next to the motor and limit switch connector, from each limit signal to ground.
+6. **5 V regulator for the work light:** above the 1000 µF capacitor. A smaller capacitor, turned by 90
+   degrees, makes the room for it.
 
-Not drawn is the 5 V regulator for the work light, with its two-pin connector. It runs from the 24 V rail.
+The drawing shows roughly where these parts are on the finished board. The exact holes, the pins of the
+regulator, the place of the work light connector and the routes of the swapped pins are approximate.
 
 Some things to watch:
 
@@ -300,7 +304,6 @@ that pause if you change the firmware.
 ## Open points
 
 - **Mains fuse:** not fitted yet.
-- **Added parts on the main board:** where the diodes, the 100 nF capacitors and the 5 V regulator sit.
 
 ## Files
 

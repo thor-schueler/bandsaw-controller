@@ -975,7 +975,9 @@
 <circle cx="845" cy="1110" r="6" fill="#d8d2ba"/><circle cx="845" cy="1110" r="2.6" fill="#6b6550"/>
 <rect x="531.5" y="946.5" width="87.0" height="27.0" rx="6" fill="#33506b" fill-opacity="0.09" stroke="#33506b" stroke-width="1.8" stroke-opacity="1"/>
 <rect x="531.5" y="1066.5" width="87.0" height="27.0" rx="6" fill="#33506b" fill-opacity="0.09" stroke="#33506b" stroke-width="1.8" stroke-opacity="1"/>
-<rect x="125" y="252.0" width="312.0" height="96.0" rx="6" fill="#33506b" fill-opacity="0.09" stroke="#33506b" stroke-width="1.8" stroke-opacity="1"/>
+<rect x="326.0" y="256.5" width="112.5" height="96.0" rx="6" fill="#33506b" fill-opacity="0.09" stroke="#33506b" stroke-width="1.8" stroke-opacity="1"/>
+<rect x="170.0" y="177.0" width="240.0" height="75.0" rx="6" fill="#33506b" fill-opacity="0.09" stroke="#33506b" stroke-width="1.8" stroke-opacity="1"/>
+<rect x="170.0" y="285.0" width="60.0" height="30.0" rx="6" fill="#33506b" fill-opacity="0.09" stroke="#33506b" stroke-width="1.8" stroke-opacity="1"/>
 <rect x="110.0" y="375.0" width="270.0" height="30.0" rx="6" fill="#33506b" fill-opacity="0.09" stroke="#33506b" stroke-width="1.8" stroke-opacity="1"/>
 <rect x="108.5" y="585.0" width="571.5" height="330.0" rx="6" fill="#33506b" fill-opacity="0.09" stroke="#33506b" stroke-width="1.8" stroke-opacity="1"/>
 <rect x="560.0" y="225.0" width="180.0" height="240.0" rx="6" fill="#33506b" fill-opacity="0.09" stroke="#33506b" stroke-width="1.8" stroke-opacity="1"/>
@@ -1003,8 +1005,8 @@
 <polyline points="125,390 125,600" fill="none" stroke="#d9532c" stroke-width="7" stroke-linecap="round" stroke-linejoin="round"/>
 <polyline points="725,450 725,480 695,480" fill="none" stroke="#d9532c" stroke-width="7" stroke-linecap="round" stroke-linejoin="round"/>
 <polyline points="815,570 815,900 845,900" fill="none" stroke="#d9532c" stroke-width="7" stroke-linecap="round" stroke-linejoin="round"/>
-<polyline points="635,570 635,540" fill="none" stroke="#d9532c" stroke-width="7" stroke-linecap="round" stroke-linejoin="round"/>
-<polyline points="635,450 635,270 695,270 695,210" fill="none" stroke="#d9532c" stroke-width="7" stroke-linecap="round" stroke-linejoin="round"/>
+<polyline points="635,570 635,420" fill="none" stroke="#d9532c" stroke-width="7" stroke-linecap="round" stroke-linejoin="round"/>
+<polyline points="635,330 635,270 695,270 695,210" fill="none" stroke="#d9532c" stroke-width="7" stroke-linecap="round" stroke-linejoin="round"/>
 <polyline points="695,240 725,240" fill="none" stroke="#7b3fc4" stroke-width="13" stroke-opacity=".45" stroke-linecap="round" stroke-linejoin="round"/>
 <polyline points="695,240 725,240" fill="none" stroke="#d9532c" stroke-width="7" stroke-linecap="round" stroke-linejoin="round"/>
 <polyline points="665,270 695,270 695,210" fill="none" stroke="#7b3fc4" stroke-width="13" stroke-opacity=".45" stroke-linecap="round" stroke-linejoin="round"/>
@@ -1074,6 +1076,14 @@
 <polyline points="545,990 575,990 575,960" fill="none" stroke="#d9532c" stroke-width="7" stroke-linecap="round" stroke-linejoin="round"/>
 <polyline points="695,960 695,1110" fill="none" stroke="#d9532c" stroke-width="7" stroke-linecap="round" stroke-linejoin="round"/>
 <polyline points="635,1020 635,1110" fill="none" stroke="#d9532c" stroke-width="7" stroke-linecap="round" stroke-linejoin="round"/>
+<polyline points="395,240 455,240" fill="none" stroke="#7b3fc4" stroke-width="13" stroke-opacity=".45" stroke-linecap="round" stroke-linejoin="round"/>
+<polyline points="395,240 455,240" fill="none" stroke="#d9532c" stroke-width="7" stroke-linecap="round" stroke-linejoin="round"/>
+<polyline points="365,240 365,330 425,330" fill="none" stroke="#7b3fc4" stroke-width="13" stroke-opacity=".45" stroke-linecap="round" stroke-linejoin="round"/>
+<polyline points="365,240 365,330 425,330" fill="none" stroke="#d9532c" stroke-width="7" stroke-linecap="round" stroke-linejoin="round"/>
+<polyline points="185,240 185,300" fill="none" stroke="#7b3fc4" stroke-width="13" stroke-opacity=".45" stroke-linecap="round" stroke-linejoin="round"/>
+<polyline points="185,240 185,300" fill="none" stroke="#d9532c" stroke-width="7" stroke-linecap="round" stroke-linejoin="round"/>
+<polyline points="215,240 215,300" fill="none" stroke="#7b3fc4" stroke-width="13" stroke-opacity=".45" stroke-linecap="round" stroke-linejoin="round"/>
+<polyline points="215,240 215,300" fill="none" stroke="#d9532c" stroke-width="7" stroke-linecap="round" stroke-linejoin="round"/>
 <polyline points="155,390 155,600" fill="none" stroke="#d9532c" stroke-width="7" stroke-linecap="round" stroke-linejoin="round"/>
 <polyline points="185,390 185,600" fill="none" stroke="#d9532c" stroke-width="7" stroke-linecap="round" stroke-linejoin="round"/>
 <polyline points="215,390 215,540 245,540 275,570 275,600" fill="none" stroke="#d9532c" stroke-width="7" stroke-linecap="round" stroke-linejoin="round"/>
@@ -1101,10 +1111,10 @@
 <rect x="261.0" y="954.0" width="28" height="12" rx="2" fill="#cfe0ee" stroke="#7b3fc4" stroke-width="2.4" transform="rotate(90 275.0 960.0)"/>
 <line x1="335" y1="930" x2="335" y2="990" stroke="#1b2733" stroke-width="2.4"/>
 <rect x="321.0" y="954.0" width="28" height="12" rx="2" fill="#cfe0ee" stroke="#1b2733" stroke-width="1.6" transform="rotate(90 335.0 960.0)"/>
-<line x1="335" y1="810" x2="365" y2="810" stroke="#7b3fc4" stroke-width="2.4"/>
-<rect x="340.4" y="804.0" width="19.2" height="12" rx="6" fill="#ffe9b8" stroke="#7b3fc4" stroke-width="2.4" transform="rotate(0 350.0 810.0)"/>
-<line x1="305" y1="750" x2="275" y2="750" stroke="#7b3fc4" stroke-width="2.4"/>
-<rect x="280.4" y="744.0" width="19.2" height="12" rx="6" fill="#ffe9b8" stroke="#7b3fc4" stroke-width="2.4" transform="rotate(0 290.0 750.0)"/>
+<line x1="815" y1="420" x2="845" y2="420" stroke="#7b3fc4" stroke-width="2.4"/>
+<rect x="820.4" y="414.0" width="19.2" height="12" rx="6" fill="#ffe9b8" stroke="#7b3fc4" stroke-width="2.4" transform="rotate(0 830.0 420.0)"/>
+<line x1="815" y1="450" x2="845" y2="450" stroke="#7b3fc4" stroke-width="2.4"/>
+<rect x="820.4" y="444.0" width="19.2" height="12" rx="6" fill="#ffe9b8" stroke="#7b3fc4" stroke-width="2.4" transform="rotate(0 830.0 450.0)"/>
 <line x1="455" y1="930" x2="455" y2="960" stroke="#1b2733" stroke-width="2.4"/>
 <rect x="445.4" y="939.0" width="19.2" height="12" rx="2" fill="#cfe0ee" stroke="#1b2733" stroke-width="1.6" transform="rotate(90 455.0 945.0)"/>
 <line x1="485" y1="930" x2="485" y2="960" stroke="#1b2733" stroke-width="2.4"/>
@@ -1115,9 +1125,9 @@
 <line x1="695" y1="1020" x2="725" y2="1020" stroke="#1b2733" stroke-width="2.4"/>
 <rect x="700.4" y="1014.0" width="19.2" height="12" rx="2" fill="#3b3f45" stroke="#1b2733" stroke-width="1.6" transform="rotate(0 710.0 1020.0)"/>
 <line x1="715.6" y1="1014.0" x2="715.6" y2="1026.0" stroke="#fff" stroke-width="3"/>
-<line x1="635" y1="540" x2="635" y2="450" stroke="#7b3fc4" stroke-width="2.4"/>
-<rect x="621.0" y="489.0" width="28" height="12" rx="2" fill="#3b3f45" stroke="#7b3fc4" stroke-width="2.4" transform="rotate(90 635.0 495.0)"/>
-<line x1="641.0" y1="485.0" x2="629.0" y2="485.0" stroke="#fff" stroke-width="3"/>
+<line x1="635" y1="420" x2="635" y2="330" stroke="#7b3fc4" stroke-width="2.4"/>
+<rect x="621.0" y="369.0" width="28" height="12" rx="2" fill="#3b3f45" stroke="#7b3fc4" stroke-width="2.4" transform="rotate(90 635.0 375.0)"/>
+<line x1="641.0" y1="365.0" x2="629.0" y2="365.0" stroke="#fff" stroke-width="3"/>
 <line x1="725" y1="240" x2="755" y2="240" stroke="#7b3fc4" stroke-width="2.4"/>
 <rect x="730.4" y="234.0" width="19.2" height="12" rx="6" fill="#ffe9b8" stroke="#7b3fc4" stroke-width="2.4" transform="rotate(0 740.0 240.0)"/>
 <line x1="755" y1="210" x2="695" y2="210" stroke="#7b3fc4" stroke-width="2.4"/>
@@ -1253,10 +1263,10 @@
 <circle cx="275" cy="990" r="3" fill="#fff" stroke="#1b2733" stroke-width="1.2"/>
 <circle cx="335" cy="930" r="3" fill="#fff" stroke="#1b2733" stroke-width="1.2"/>
 <circle cx="335" cy="990" r="3" fill="#fff" stroke="#1b2733" stroke-width="1.2"/>
-<circle cx="335" cy="810" r="3" fill="#fff" stroke="#1b2733" stroke-width="1.2"/>
-<circle cx="365" cy="810" r="3" fill="#fff" stroke="#1b2733" stroke-width="1.2"/>
-<circle cx="305" cy="750" r="3" fill="#fff" stroke="#1b2733" stroke-width="1.2"/>
-<circle cx="275" cy="750" r="3" fill="#fff" stroke="#1b2733" stroke-width="1.2"/>
+<circle cx="815" cy="420" r="3" fill="#fff" stroke="#1b2733" stroke-width="1.2"/>
+<circle cx="845" cy="420" r="3" fill="#fff" stroke="#1b2733" stroke-width="1.2"/>
+<circle cx="815" cy="450" r="3" fill="#fff" stroke="#1b2733" stroke-width="1.2"/>
+<circle cx="845" cy="450" r="3" fill="#fff" stroke="#1b2733" stroke-width="1.2"/>
 <circle cx="305" cy="1110" r="3" fill="#fff" stroke="#1b2733" stroke-width="1.2"/>
 <circle cx="335" cy="1110" r="3" fill="#fff" stroke="#1b2733" stroke-width="1.2"/>
 <circle cx="365" cy="1110" r="3" fill="#fff" stroke="#1b2733" stroke-width="1.2"/>
@@ -1277,14 +1287,20 @@
 <circle cx="605" cy="1080" r="3" fill="#fff" stroke="#1b2733" stroke-width="1.2"/>
 <circle cx="425" cy="270" r="3" fill="#fff" stroke="#1b2733" stroke-width="1.2"/>
 <circle cx="425" cy="330" r="3" fill="#fff" stroke="#1b2733" stroke-width="1.2"/>
-<circle cx="635" cy="540" r="3" fill="#fff" stroke="#1b2733" stroke-width="1.2"/>
-<circle cx="635" cy="450" r="3" fill="#fff" stroke="#1b2733" stroke-width="1.2"/>
+<circle cx="635" cy="420" r="3" fill="#fff" stroke="#1b2733" stroke-width="1.2"/>
+<circle cx="635" cy="330" r="3" fill="#fff" stroke="#1b2733" stroke-width="1.2"/>
 <circle cx="725" cy="240" r="3" fill="#fff" stroke="#1b2733" stroke-width="1.2"/>
 <circle cx="755" cy="240" r="3" fill="#fff" stroke="#1b2733" stroke-width="1.2"/>
 <circle cx="755" cy="210" r="3" fill="#fff" stroke="#1b2733" stroke-width="1.2"/>
 <circle cx="695" cy="210" r="3" fill="#fff" stroke="#1b2733" stroke-width="1.2"/>
 <circle cx="665" cy="480" r="3" fill="#fff" stroke="#1b2733" stroke-width="1.2"/>
 <circle cx="695" cy="480" r="3" fill="#fff" stroke="#1b2733" stroke-width="1.2"/>
+<circle cx="365" cy="240" r="3" fill="#fff" stroke="#1b2733" stroke-width="1.2"/>
+<circle cx="395" cy="240" r="3" fill="#fff" stroke="#1b2733" stroke-width="1.2"/>
+<circle cx="185" cy="240" r="3" fill="#fff" stroke="#1b2733" stroke-width="1.2"/>
+<circle cx="215" cy="240" r="3" fill="#fff" stroke="#1b2733" stroke-width="1.2"/>
+<circle cx="185" cy="300" r="3" fill="#fff" stroke="#1b2733" stroke-width="1.2"/>
+<circle cx="215" cy="300" r="3" fill="#fff" stroke="#1b2733" stroke-width="1.2"/>
 <circle cx="125" cy="390" r="3" fill="#fff" stroke="#1b2733" stroke-width="1.2"/>
 <circle cx="155" cy="390" r="3" fill="#fff" stroke="#1b2733" stroke-width="1.2"/>
 <circle cx="185" cy="390" r="3" fill="#fff" stroke="#1b2733" stroke-width="1.2"/>
@@ -1368,7 +1384,9 @@
 <circle cx="245" cy="780" r="3" fill="#fff" stroke="#1b2733" stroke-width="1.2"/>
 <circle cx="275" cy="750" r="3" fill="#fff" stroke="#1b2733" stroke-width="1.2"/>
 <circle cx="275" cy="810" r="3" fill="#fff" stroke="#1b2733" stroke-width="1.2"/>
-<text x="260.0" y="304.0" font-size="14" text-anchor="middle" fill="#33506b" font-weight="600" stroke="#fff" stroke-width="3" paint-order="stroke" stroke-linejoin="round">1000 µF, 35 V</text>
+<text x="374.0" y="304.0" font-size="11" text-anchor="middle" fill="#33506b" font-weight="600" stroke="#fff" stroke-width="3" paint-order="stroke" stroke-linejoin="round">1000 µF, 35 V</text>
+<text x="290.0" y="203.5" font-size="13" text-anchor="middle" fill="#33506b" font-weight="600" stroke="#fff" stroke-width="3" paint-order="stroke" stroke-linejoin="round">5 V regulator</text>
+<text x="200.0" y="337.0" font-size="11" text-anchor="middle" fill="#33506b" font-weight="600" stroke="#fff" stroke-width="3" paint-order="stroke" stroke-linejoin="round">Work light</text>
 <text x="98.0" y="394.0" font-size="13" text-anchor="middle" fill="#33506b" font-weight="600" stroke="#fff" stroke-width="3" paint-order="stroke" stroke-linejoin="round">J1</text>
 <text x="839.0" y="814.0" font-size="13" text-anchor="middle" fill="#33506b" font-weight="600" stroke="#fff" stroke-width="3" paint-order="stroke" stroke-linejoin="round">J3</text>
 <text x="128.0" y="1114.0" font-size="13" text-anchor="middle" fill="#33506b" font-weight="600" stroke="#fff" stroke-width="3" paint-order="stroke" stroke-linejoin="round">J4</text>
@@ -1385,19 +1403,22 @@
 <text x="226.0" y="844.0" font-size="10.5" text-anchor="start" fill="#1b2733" font-weight="600" stroke="#fff" stroke-width="3" paint-order="stroke" stroke-linejoin="round">10K</text>
 <text x="264.0" y="964.0" font-size="10.5" text-anchor="end" fill="#7b3fc4" font-weight="600" stroke="#fff" stroke-width="3" paint-order="stroke" stroke-linejoin="round">10K</text>
 <text x="346.0" y="964.0" font-size="10.5" text-anchor="start" fill="#1b2733" font-weight="600" stroke="#fff" stroke-width="3" paint-order="stroke" stroke-linejoin="round">10K</text>
-<text x="350.0" y="830.0" font-size="10.5" text-anchor="middle" fill="#7b3fc4" font-weight="600" stroke="#fff" stroke-width="3" paint-order="stroke" stroke-linejoin="round">100 nF</text>
-<text x="290.0" y="739.0" font-size="10.5" text-anchor="middle" fill="#7b3fc4" font-weight="600" stroke="#fff" stroke-width="3" paint-order="stroke" stroke-linejoin="round">100 nF</text>
 <text x="444.0" y="949.0" font-size="10.5" text-anchor="end" fill="#1b2733" font-weight="600" stroke="#fff" stroke-width="3" paint-order="stroke" stroke-linejoin="round">3K</text>
 <text x="496.0" y="949.0" font-size="10.5" text-anchor="start" fill="#1b2733" font-weight="600" stroke="#fff" stroke-width="3" paint-order="stroke" stroke-linejoin="round">3K</text>
-<text x="624.0" y="499.0" font-size="10.5" text-anchor="end" fill="#7b3fc4" font-weight="600" stroke="#fff" stroke-width="3" paint-order="stroke" stroke-linejoin="round">Schottky</text>
+<text x="646.0" y="379.0" font-size="10.5" text-anchor="start" fill="#7b3fc4" font-weight="600" stroke="#fff" stroke-width="3" paint-order="stroke" stroke-linejoin="round">Schottky</text>
 <text x="740.0" y="260.0" font-size="10.5" text-anchor="middle" fill="#7b3fc4" font-weight="600" stroke="#fff" stroke-width="3" paint-order="stroke" stroke-linejoin="round">1 µF</text>
 <text x="725.0" y="199.0" font-size="10.5" text-anchor="middle" fill="#7b3fc4" font-weight="600" stroke="#fff" stroke-width="3" paint-order="stroke" stroke-linejoin="round">27 V Zener</text>
 <text x="680.0" y="500.0" font-size="10.5" text-anchor="middle" fill="#1b2733" font-weight="600" stroke="#fff" stroke-width="3" paint-order="stroke" stroke-linejoin="round">1 µF</text>
+<text x="776.0" y="409.0" font-size="10" text-anchor="middle" fill="#1b2733" font-weight="600" stroke="#fff" stroke-width="3" paint-order="stroke" stroke-linejoin="round">2 × 100 nF</text>
 <text x="680.0" y="1000.0" font-size="10.5" text-anchor="middle" fill="#1b2733" font-weight="600" stroke="#fff" stroke-width="3" paint-order="stroke" stroke-linejoin="round">2 × 1N4148</text>
 <text x="575.0" y="941.5" font-size="10.5" text-anchor="middle" fill="#1b2733" font-weight="600" stroke="#fff" stroke-width="3" paint-order="stroke" stroke-linejoin="round">BC337  E B C</text>
 <text x="575.0" y="1105.6" font-size="10.5" text-anchor="middle" fill="#1b2733" font-weight="600" stroke="#fff" stroke-width="3" paint-order="stroke" stroke-linejoin="round">BC337  E B C</text>
 <text x="413.0" y="275.5" font-size="14" text-anchor="middle" fill="#1b2733" font-weight="600" stroke="#fff" stroke-width="3" paint-order="stroke" stroke-linejoin="round">−</text>
 <text x="413.0" y="332.5" font-size="14" text-anchor="middle" fill="#1b2733" font-weight="600" stroke="#fff" stroke-width="3" paint-order="stroke" stroke-linejoin="round">+</text>
+<text x="185.0" y="227.5" font-size="9" text-anchor="middle" fill="#1b2733" font-weight="600" stroke="#fff" stroke-width="3" paint-order="stroke" stroke-linejoin="round">+5</text>
+<text x="215.0" y="227.5" font-size="9" text-anchor="middle" fill="#1b2733" font-weight="600" stroke="#fff" stroke-width="3" paint-order="stroke" stroke-linejoin="round">GND</text>
+<text x="362.0" y="227.5" font-size="9" text-anchor="middle" fill="#1b2733" font-weight="600" stroke="#fff" stroke-width="3" paint-order="stroke" stroke-linejoin="round">+24</text>
+<text x="398.0" y="227.5" font-size="9" text-anchor="middle" fill="#1b2733" font-weight="600" stroke="#fff" stroke-width="3" paint-order="stroke" stroke-linejoin="round">GND</text>
 <text x="125.0" y="367.0" font-size="9.5" text-anchor="middle" fill="#1b2733" font-weight="600" stroke="#fff" stroke-width="3" paint-order="stroke" stroke-linejoin="round">GND</text>
 <text x="155.0" y="367.0" font-size="9.5" text-anchor="middle" fill="#1b2733" font-weight="600" stroke="#fff" stroke-width="3" paint-order="stroke" stroke-linejoin="round">23</text>
 <text x="185.0" y="367.0" font-size="9.5" text-anchor="middle" fill="#1b2733" font-weight="600" stroke="#fff" stroke-width="3" paint-order="stroke" stroke-linejoin="round">22</text>
@@ -1408,7 +1429,7 @@
 <text x="335.0" y="367.0" font-size="9.5" text-anchor="middle" fill="#1b2733" font-weight="600" stroke="#fff" stroke-width="3" paint-order="stroke" stroke-linejoin="round">5</text>
 <text x="365.0" y="367.0" font-size="9.5" text-anchor="middle" fill="#1b2733" font-weight="600" stroke="#fff" stroke-width="3" paint-order="stroke" stroke-linejoin="round">+5 V</text>
 <text x="605.0" y="862.0" font-size="14" text-anchor="middle" fill="#1b2733" font-weight="600" stroke="#fff" stroke-width="3" paint-order="stroke" stroke-linejoin="round">ESP32, 38 pins, on top</text>
-<text x="653.0" y="379.0" font-size="14" text-anchor="middle" fill="#1b2733" font-weight="600" stroke="#fff" stroke-width="3" paint-order="stroke" stroke-linejoin="round">TMC2209</text>
+<text x="650.0" y="455.5" font-size="13" text-anchor="middle" fill="#1b2733" font-weight="600" stroke="#fff" stroke-width="3" paint-order="stroke" stroke-linejoin="round">TMC2209</text>
 <text x="800.0" y="268.0" font-size="10.5" text-anchor="middle" fill="#1b2733" font-weight="600" stroke="#fff" stroke-width="3" paint-order="stroke" stroke-linejoin="round">J2, J12, strip</text>
 <text x="125.0" y="585.4" font-size="9.5" text-anchor="middle" fill="#1b2733" font-weight="600" stroke="#fff" stroke-width="3" paint-order="stroke" stroke-linejoin="round">GND</text>
 <text x="155.0" y="585.4" font-size="9.5" text-anchor="middle" fill="#1b2733" font-weight="600" stroke="#fff" stroke-width="3" paint-order="stroke" stroke-linejoin="round">23</text>
@@ -1484,6 +1505,6 @@
 <text x="244.8" y="1258.0" font-size="13" text-anchor="start" fill="#1b2733">Insulated wire</text>
 <line x1="372.40000000000003" y1="1254" x2="406.40000000000003" y2="1254" stroke="#7b3fc4" stroke-width="7" stroke-linecap="round"/>
 <text x="418.4" y="1258.0" font-size="13" text-anchor="start" fill="#1b2733">Changed or added after the original layout</text>
-<text x="40.0" y="1282.0" font-size="12.5" text-anchor="start" fill="#5a6b7a">Purple parts were added later. Their positions are suggestions and may differ from the finished board.</text>
-<text x="40.0" y="1300.0" font-size="12.5" text-anchor="start" fill="#5a6b7a">Not drawn: the 5 V regulator for the work light and its connector. J6 pin 14 is the coolant valve, J5 pin 12 the air valve.</text>
+<text x="40.0" y="1282.0" font-size="12.5" text-anchor="start" fill="#5a6b7a">Purple parts and traces were added or changed later. They sit about where they are on the finished board. The exact holes are approximate.</text>
+<text x="40.0" y="1300.0" font-size="12.5" text-anchor="start" fill="#5a6b7a">J6 pin 14 is the coolant valve, J5 pin 12 the air valve.</text>
 <text x="40.0" y="1318.0" font-size="12.5" text-anchor="start" fill="#5a6b7a">The GND pin of J1 and the lower GND pin of the TMC2209 are connected through the modules. Check the pin order of your transistors.</text></svg>
