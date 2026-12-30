@@ -219,13 +219,14 @@ They were redrawn from the original hand layouts of the [main board](bandsaw.con
    module, VM is the corner pin opposite EN. Compare this with the print on your module before you power it,
    because reversed supply destroys it.
 4. **Schottky diode:** under the TMC2209, where it interrupts the 24 V trace. The Zener diode and the 1 µF
-   capacitor are close to it.
-5. **100 nF capacitors:** right next to the motor and limit switch connector, from each limit signal to ground.
-6. **5 V regulator for the work light:** above the 1000 µF capacitor. A smaller capacitor, turned by 90
-   degrees, makes the room for it.
+   capacitor are close to it. The capacitor is on the bottom, because the socket of the module is in the way.
+5. **100 nF capacitors:** on the bottom, at the pins of the motor and limit switch connector, from each
+   limit signal to ground.
+6. **5 V regulator for the work light:** beside the 1000 µF capacitor. It is only three holes wide, with the
+   pins 5 V, GND and 24 V. The capacitor is smaller than in the hand layout and turned by 90 degrees, which
+   makes the room. Both reach to about the edge of the board.
 
-The drawing shows roughly where these parts are on the finished board. The exact holes, the pins of the
-regulator, the place of the work light connector and the routes of the swapped pins are approximate.
+The drawing shows roughly where these parts are on the finished board. The exact holes, the place of the work light connector and the routes of the swapped pins are approximate.
 
 Some things to watch:
 
