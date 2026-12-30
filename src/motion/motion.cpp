@@ -788,7 +788,8 @@ void Motion::homing_runner(void * args)
     while(!_this->_home_limit && !is_limit_closed(LIMIT_1_PIN))       // also look at the switch itself, in case its interrupt got lost
     {
         if(_this->_ems_state == EMS_STATE::SHUTDOWN)  break;
-        if(_this->_frequency < FREQUENCY_HOME && !startup_complete) 
+        if(_this->_frequency >= FREQUENCY_HOME) startup_complete = true;    // the wheel can get there first
+        if(!startup_complete) 
         {
             _this->_frequency += FREQUENCY_HOME_INC;
             if(_this->_frequency >= FREQUENCY_HOME) 
@@ -923,7 +924,8 @@ void Motion::cutting_runner(void * args)
         }
         has_moved = true;
 
-        if(_this->_frequency < FREQUENCY_FEED && !startup_complete)     // ramp up feed from 0
+        if(_this->_frequency >= FREQUENCY_FEED) startup_complete = true;    // the wheel can get there first
+        if(!startup_complete)                                           // ramp up feed from 0
         {                                                               // to avoid shocking the motor
             _this->_frequency += FREQUENCY_FEED_INCREMENT;
             if(_this->_frequency >= FREQUENCY_FEED) 

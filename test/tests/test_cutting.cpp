@@ -52,6 +52,21 @@ TEST_SUITE("cutting")
         CHECK(saw.shown_speed() == doctest::Approx(1.18));
     }
 
+    TEST_CASE("the feed does not speed up again after the wheel has slowed it down during the start")
+    {
+        Saw saw;
+        REQUIRE(start_cut(saw));
+        REQUIRE(saw.run_until([&] { return sim.step_hz >= 350; }, 5000));
+        saw.turn_wheel(8, 1);                   // quickly past the 400 steps per second at the end of the start
+        saw.run_ms(500);
+        CHECK(sim.step_hz > 400);
+        saw.turn_wheel(-20, 2);
+        const auto step_hz = sim.step_hz;
+        CHECK(step_hz < 350);
+        saw.run_ms(3000);
+        CHECK(sim.step_hz == step_hz);
+    }
+
     TEST_CASE("pressing feed again stops the feed and the blade")
     {
         Saw saw;
