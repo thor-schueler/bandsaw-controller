@@ -120,6 +120,22 @@ TEST_SUITE("homing")
         CHECK(saw.position() <= 0);
     }
 
+    TEST_CASE("homing does not speed up again after the wheel has slowed it down during the start")
+    {
+        Saw saw({ .position = Saw::TRAVEL - 100 });
+        REQUIRE(start_homing(saw));
+        REQUIRE(saw.run_until([&] { return sim.step_hz >= 2900; }, 5000));
+        saw.turn_wheel(30, 1);                  // quickly past the 3200 steps per second at the end of the start
+        saw.run_ms(100);
+        CHECK(sim.step_hz > 3200);
+        saw.turn_wheel(-50, 2);
+        const auto step_hz = sim.step_hz;
+        CHECK(step_hz < 3000);
+        saw.run_ms(1000);
+        CHECK(saw.is_moving());
+        CHECK(sim.step_hz == step_hz);
+    }
+
     TEST_CASE("electrical noise just before the home switch does not hide it")
     {
         Saw saw({ .position = 5000 });
