@@ -1,0 +1,287 @@
+# Electrical build
+
+This guide covers the control box, the two circuit boards and the wiring to the saw. It belongs to the
+[main guide](../../README.md), next to the [mechanical build](../mechanical/README.md) and the
+[assembly](../assembly/README.md).
+
+> **Danger, mains voltage:** the control box switches the blade motor directly, so mains voltage runs
+> through the master switch, the power supply, the relay board and the emergency stop. Unplug the saw before
+> you open the box. The wires up to the master switch stay live when it is off. If you are not qualified to
+> do mains wiring, have someone who is do it or check it.
+
+## Contents
+
+- [Where this comes from](#where-this-comes-from)
+- [Overview](#overview)
+- [Machine wiring](#machine-wiring)
+- [Control board](#control-board)
+- [Connectors](#connectors)
+- [Parts](#parts)
+- [Building the boards](#building-the-boards)
+- [The control box](#the-control-box)
+- [Lessons from the build](#lessons-from-the-build)
+- [First power-up](#first-power-up)
+- [Open points](#open-points)
+- [Files](#files)
+
+## Where this comes from
+
+The schematics were redrawn from the hand sketches in this folder, the board layouts and the hardware
+notes. Where a sketch and the firmware disagree on a pin, the drawing follows the firmware, because that is
+what runs on the saw:
+
+| Signal | Sketch | Firmware and new drawing |
+| --- | --- | --- |
+| Emergency stop on the PCF8575 | P9 | P15 |
+| PCF8575 SDA and SCL | SDA on GPIO 27 | SDA on GPIO 26, SCL on GPIO 27 |
+
+Anything that the sources do not settle is marked **(open)** and listed under [Open points](#open-points).
+
+## Overview
+
+A 24 V and 5 V supply feeds two hand-wired boards:
+
+- The **main board** carries the ESP32, the TMC2209 stepper driver, the valve drivers and the light strip
+  driver.
+- **Board two** carries the PCF8575 input expander with its pull-ups, and the relay board that switches the
+  blade motor.
+
+| Rail | Source | Feeds |
+| --- | --- | --- |
+| +24 V | Power supply | Feed motor, air and coolant valves, light strip, 5 V regulator of the work light |
+| +5 V | Power supply | ESP32, relay board, display **(open)** |
+| +3.3 V | ESP32 board | TMC2209 logic, all pull-ups, handwheel encoder **(open)** |
+| +5 V, work light | Separate regulator on the 24 V rail | Work light only |
+
+## Machine wiring
+
+![Machine wiring diagram](wiring-diagram.svg)
+
+- **Fuse F1:** a recommended addition, drawn dashed because the original saw does not have it yet. See
+  [Mains fuse](#mains-fuse).
+- **Earth:** the metal control box, the saw frame and the blade motor connector are all connected to the earth
+  of the mains lead. The drawing shows what is connected, not the route of the wires.
+- **Master switch:** four poles. Two feed the power supply, and two feed the relay contacts.
+- **Blade motor:** the relay board switches both mains conductors. The two relays are driven together.
+- **Emergency stop:** two separate contacts. The normally closed one is in series with the blade motor, so
+  it cuts the motor without the firmware. The normally open one pulls P15 low, which tells the firmware to
+  stop the feed and release the relay.
+- **Work light:** a double-pole switch. One pole powers the cold or warm light. The other tells the
+  controller which one is on.
+- **Limit switches:** each switch connects its input to ground when the carriage reaches it.
+
+> **Check the P15 wire.** A normally open contact cannot report a broken wire. If the P15 wire is off,
+> pressing the emergency stop still cuts the blade motor, but the feed keeps running and the blade starts
+> again when you release the button. Test it after every change to the wiring: the screen must turn red.
+
+### Mains fuse
+
+Fit one **5 A, 250 V time-delay (slow-blow) fuse** in a touch-safe panel holder.
+
+- **Where:** in L only, between the mains lead and the master switch, before the wires branch. It then protects
+  both the power supply and the blade motor circuit. Never fuse N or earth.
+- **Why 5 A:** Ryobi's 9" bandsaw BS904G is rated 2.5 A at 120 V. The rest is for the power supply and the
+  starting current of the motor. The model of this saw and the draw of the power supply are not recorded, so
+  check both nameplates first **(open)**. A motor for 230 V needs a smaller fuse.
+- **Limits:** the wires, the master switch, the relay contacts, the emergency stop and the motor connector must
+  all be rated for at least the fuse's current.
+- **If it blows when the blade starts:** check that it is a time-delay type and that the blade turns freely.
+  Do not simply fit a larger one.
+
+The fuse protects the wiring against a short circuit. It does not protect the motor from a slow overload, and
+it does not replace the earth connection. Unplug the saw before you fit it or change it.
+
+## Control board
+
+![Control board schematic](control-board-schematic.svg)
+
+The [pin tables](../../README.md#pin-wiring) in the main guide list every ESP32 and PCF8575 pin.
+
+| Block | How it works |
+| --- | --- |
+| Inputs | Each switch pulls its PCF8575 pin to ground against a 10K pull-up. The PCF8575 signals a change on its INT pin, which has its own 10K pull-up. |
+| Stepper driver | Step, direction and enable are separate lines. The UART uses one wire: RX connects straight to the driver, and TX joins it through 1K. |
+| Motor supply | A Schottky diode separates the driver from the 24 V rail, and a 27 V Zener limits the voltage when the leadscrew is turned by hand. See [Back-feeding](#back-feeding-when-you-turn-the-leadscrew). |
+| Valves | A BC337 switches each valve to ground, with a diode across the coil. |
+| Light strip | An NPN transistor pulls down the gate of an IRFL9014 P-channel MOSFET, which switches 24 V. With 33K and 47K, the gate sees about 14 V, inside its 20 V limit. |
+| Limit switches | 10K pull-up and 100 nF to ground, a filter of about 1 ms. |
+| Encoder | 10K pull-ups on A and B, because GPIO 36 and 39 have none inside. |
+
+With 3K, a BC337 gets a base current of about 0.9 mA. That suits a small pilot valve. Check the coil
+current before you use a larger valve.
+
+## Connectors
+
+| Connector | Pins, in schematic order | Goes to |
+| --- | --- | --- |
+| J1 | SDI/T_DIN, T_IRQ, DC, SDO/T_DO, CLK/T_CLK, CS, T_CS, GND, +5 V **(open)** | Display |
+| J2 | A−, A+, B+, B− | Feed motor |
+| J3 | +5 V, GND, +24 V | Power supply |
+| J4 | V+, A, B, GND | Handwheel encoder |
+| J5 | +24 V, switched ground | Air valve |
+| J6 | +24 V, switched ground | Coolant valve |
+| J7 | C1, NO1, C2, NO2 | Blade motor circuit, **mains** |
+| J8 | +3.3 V, P15, GND | Emergency stop |
+| J10 | P3 to P8 | Warm light, Air On, Air Auto, Coolant On, Coolant Auto, Home |
+| J11 | P0, P1, P2 | Engage feed, Blade start/stop, Cold light |
+| J12 | Home, Feed | Limit switches |
+
+There is no J9 in the sketches. The connector for the light strip has no number.
+
+## Parts
+
+### Boards
+
+| Qty | Part | Notes |
+| --- | --- | --- |
+| 1 | ESP32 board, 38 pins | Without PSRAM on GPIO 16 and 17, see the [main guide](../../README.md#esp32) |
+| 1 | TMC2209 module V1.3 | UART version |
+| 1 | PCF8575 breakout board | Address `0x20` |
+| 1 | Relay board, 5 V, two relays | Active low, contacts rated for the blade motor |
+| 2 | BC337 | Valve drivers |
+| 2 | 1N4140 **(open)** | Across the valve coils |
+| 1 | NPN signal transistor | Light strip |
+| 1 | IRFL9014 | Light strip |
+| 1 | Schottky diode **(open)** | Motor supply |
+| 1 | 27 V Zener diode | Motor supply |
+| 1 | 1000 µF **(open)**, 35 V | 24 V rail. The original sketch says 25 V, which leaves too little margin. A 35 V part can be larger, so check that it fits. |
+| 2 | 1 µF | TMC2209 motor and logic supply |
+| 2 | 100 nF | Limit switches |
+| 15 | 10K | 10 inputs in use, INT, 2 encoder, 2 limit switches. The layout of board two has 16 input pull-ups, one for every expander pin. |
+| 2 | 3K | Valve drivers |
+| 1 each | 1K, 4.7K, 33K, 47K | UART, light strip |
+| 1 | 5 V regulator, 24 V input | Work light |
+| 2 | Perforated boards | About the size in the layouts |
+
+### Control box
+
+These come from the notes and from the names in the Fusion model. Numbers in brackets are McMaster-Carr
+part numbers.
+
+| Qty | Part | Notes |
+| --- | --- | --- |
+| 1 | Bud CN-5712 enclosure | Diecast aluminum, 222 × 146 × 107 mm |
+| 1 | 4.0" TFT, ST7796 with XPT2046 touch | 480 × 320 |
+| 1 | Master switch, cam type (6958N14) | Four poles |
+| 1 | Fuse, 5 A, 250 V, time-delay | [Mains fuse](#mains-fuse). Not on the original saw yet. |
+| 1 | Panel fuse holder, touch-safe | Rated for mains voltage and at least 5 A, to fit the fuse |
+| 1 | Emergency stop, AV16-ER2 | One contact normally closed, one normally open |
+| 3 | Miniature toggle, spring return | Start, Engage, Home. The model uses 7347K22 and 7347K24 for the six toggles. |
+| 3 | Miniature toggle, on-off-on, double pole | Light, Air, Coolant |
+| 1 | Handwheel encoder | 100 clicks per turn **(guess)**, with A and B outputs |
+| 1 | Turn-lock connector (7162K8) | Blade motor |
+| 1 | 24 V and 5 V power supply | Model not recorded |
+| 2 | Solenoid valves, 24 V, SMC | On a printed DIN rail mount |
+| 1 | DIN rail (8961K86) | Carries the boards, supply and valves |
+
+## Building the boards
+
+The layouts show both boards from the top. Red is a trace on top, green is a trace on the bottom, blue is a
+component and yellow is a loose wire.
+
+| Main board | Board two |
+| --- | --- |
+| <img src="bandsaw.control.board.jpg" width="400" alt="Main board layout"> | <img src="bandsaw%2Cauxiliary%2Cboard.jpg" width="400" alt="Board two layout"> |
+
+The finished boards differ from these layouts. If you build from them, change this:
+
+1. **Swap GPIO 16 and 17.** The layout shows them reversed. GPIO 16 goes straight to the RX pin of the
+   TMC2209, and GPIO 17 goes to the same pin through the 1K resistor.
+2. **Swap GPIO 32 and 35.** The light strip needs an output, and GPIO 35 is input only. GPIO 32 drives the
+   light strip, and GPIO 35 reads the feed limit.
+3. **Add the 5 V regulator** for the work light, with a two-pin connector. It runs from the 24 V rail.
+4. **Add 100 nF** from each limit switch input to ground, close to the ESP32.
+5. **Add the Schottky and the Zener diode** in the motor supply.
+
+Keep the mains side of the relay board clear of everything else on board two.
+
+## The control box
+
+| Front | Back |
+| --- | --- |
+| <img src="../images/control-box.jpg" width="440" alt="Control box front"> | <img src="../images/connectors.jpg" width="280" alt="Control box back with connectors"> |
+
+The box holds everything except the motors, the limit switches and the lights. The two boards and the power
+supply sit on printed mounts that clip to a DIN rail.
+
+| Assembly | Board mount | Power supply mount | Valve mount |
+| --- | --- | --- | --- |
+| <img src="../images/cad-control-box.png" width="240" alt="Control box model"> | <img src="../images/cad-mcu-mount.png" width="180" alt="Board mount model"> | <img src="../images/cad-power-supply-mount.png" width="180" alt="Power supply mount model"> | <img src="../images/cad-solenoid-mount.png" width="180" alt="Solenoid mount model"> |
+
+The faceplate and the lid are cut on a CNC router. All programs are in millimeters. Fusion wrote each one
+as a short main file and a second file with the tool number, such as `_1_T2`. The motion is in the second
+file.
+
+| Program | Tool | Deepest cut |
+| --- | --- | --- |
+| Faceplate - Labels Rough | 0.4 mm end mill | 0.15 mm |
+| Faceplate - Labels Fine | 0.4 mm end mill | 0.15 mm |
+| Faceplate - Cutout | 1/16" end mill | 1.3 mm |
+| Lid Cutout | 1/16" end mill | 2.0 mm |
+| Lid Cutout - Tune | 1/16" end mill | 2.6 mm |
+
+The labels are engraved, so the faceplate is a two-color sheet, white on red **(guess)**.
+
+## Lessons from the build
+
+### Noise on the limit switch lines
+
+The limit switch wires run next to the motor wires and pick up pulses of about 8 µs, about every 56 µs. The
+firmware saw them as a closed switch. The 100 nF capacitors make a low-pass of about 1 ms with the 10K
+pull-ups. That is not enough on its own, so the firmware also reads a limit switch twice before it believes
+it.
+
+### Back-feeding when you turn the leadscrew
+
+A stepper motor that is turned by hand is a generator. With the power off, it put 3 to 5 V on the 24 V rail,
+enough to wake the 5 V supply and make the display flicker. The Schottky diode keeps that energy out of the
+24 V rail. The driver side can then reach 18 V when you crank hard, and the 27 V Zener limits it.
+
+It would be better to put the diode before the 1000 µF capacitor, but the board layout does not allow it.
+
+### Display corruption when the blade switches
+
+Switching the blade motor causes a pulse that corrupts whatever is being drawn at that moment. Copper foil
+over the display and its cable helped a little. So did a snubber of 0.1 µF and 100 Ω across the relay
+contacts.
+
+What works is timing: the firmware leaves the display alone before and after it switches the relay. Keep
+that pause if you change the firmware.
+
+## First power-up
+
+1. With the saw unplugged, check that L, N and the metal box have no connection to the low-voltage ground
+   or to each other. Then check that the earth pin of
+   the plug has a connection to the box, the saw frame and the earth contact of the motor connector.
+2. Leave the ESP32, the TMC2209 and the display out. Switch on and measure 24 V and 5 V at J3.
+3. Switch off, unplug, and fit the modules. Leave the blade motor connector off.
+4. Continue with [First start](../../README.md#first-start) in the main guide. It checks the emergency stop,
+   the limit switches and the direction of the feed.
+5. Connect the blade motor last. Check that the emergency stop cuts it and that the screen turns red.
+
+## Open points
+
+- **Handwheel encoder supply:** the board schematic shows 3.3 V, the wiring sketch shows 5 V. The outputs of
+  a 5 V encoder must not drive GPIO 36 and 39 above 3.3 V.
+- **Bulk capacitor:** 1000 µF in the schematic and layout, 100 µF in the notes.
+- **Valve diodes:** the sketches say 1N4140. A 1N4148 is a common signal diode with a similar name.
+- **Schottky diode:** the type is not recorded.
+- **Added parts:** the notes describe the limit capacitors and the two diodes in the motor supply as changes
+  to make. The drawings show them as fitted.
+- **Air and coolant switches:** the wiring sketch has 24 V on their second poles, with nothing connected to
+  the outputs. The new drawing leaves that out.
+- **Display supply:** the schematic shows no supply pin on J1. The layout runs 5 V to it.
+- **PCF8575 supply:** not shown in the sketches.
+- **Mains fuse:** not fitted yet. The 5 A rating assumes a 2.5 A motor at 120 V, so check it against the
+  nameplates of the saw and the power supply.
+
+## Files
+
+| Path | Contents |
+| --- | --- |
+| [`wiring-diagram.svg`](wiring-diagram.svg), [`control-board-schematic.svg`](control-board-schematic.svg) | The drawings above |
+| [`bandsaw.wiring.jpg`](bandsaw.wiring.jpg), [`bandsaw.controlboard.schematics.jpg`](bandsaw.controlboard.schematics.jpg) | Original sketches |
+| [`concept.1.jpg`](concept.1.jpg), [`concept.2.jpg`](concept.2.jpg) | Control list and panel sketch |
+| `hardware.notes.1.jpg` to `hardware.notes.4.jpg` | Notes: [board changes](hardware.notes.1.jpg), [limit switch noise](hardware.notes.2.jpg), [back-feeding](hardware.notes.3.jpg), [display corruption](hardware.notes.4.jpg) |
+| [`design`](design) | Fusion model of the control box |
+| [`manufacturing`](manufacturing) | CNC programs for the faceplate and lid |

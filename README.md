@@ -1,8 +1,21 @@
+![Bandsaw Controller: powered feed and touch screen control for a benchtop bandsaw](docs/images/banner.jpg)
+
 # Bandsaw Controller
 
-ESP32 firmware for a bandsaw with a motorized feed carriage. It switches the blade, feeds the
-stock, homes the carriage, controls air blast and coolant, and shows the machine state on a
+A Ryobi benchtop bandsaw with a motorized feed carriage, and the ESP32 firmware that runs it. This
+repository has the firmware, the schematics, the Fusion models and the CNC programs. The controller
+switches the blade, feeds the stock, homes the carriage, controls air blast and coolant, and shows the machine state on a
 480x320 touch screen.
+
+| In the shop | What we are building |
+| --- | --- |
+| <img src="docs/images/bandsaw-assembled.jpg" width="400" alt="The finished bandsaw on the bench"> | <img src="docs/images/bandsaw-cutout.png" width="400" alt="The bandsaw with its control box, feed carriage, nozzles and work light"> |
+
+| Build guide | What is in it |
+| --- | --- |
+| [Electrical](docs/electrical/README.md) | Schematics, connectors, parts, circuit boards and the control box |
+| [Mechanical](docs/mechanical/README.md) | Table, fence, carriages, leadscrew drive, parts and CNC programs |
+| [Assembly](docs/assembly/README.md) | Putting it together on the saw, step by step |
 
 ![Cutting with automatic feed](docs/ui/cutting.png)
 
@@ -18,7 +31,9 @@ stock, homes the carriage, controls air blast and coolant, and shows the machine
 - [How it fits together](#how-it-fits-together)
 - [Hardware](#hardware)
 - [Pin wiring](#pin-wiring)
+- [Electrical build](#electrical-build)
 - [Mechanical build](#mechanical-build)
+- [Assembly](#assembly)
 - [Build](#build)
 - [Flash](#flash)
 - [First start](#first-start)
@@ -31,8 +46,8 @@ stock, homes the carriage, controls air blast and coolant, and shows the machine
 
 ## About this guide
 
-This guide was written from the source code, not from a schematic or the machine. Anything the code
-does not state is marked **(guess)**. Check those items against your hardware before you wire it.
+This guide was written from the source code, the sketches, notes and models in `docs`, and photos of the
+machine. Anything these do not state is marked **(guess)**. Check those items against your hardware before you wire it.
 
 The screenshots are rendered, not photographed. The firmware's own code drew them on a PC with
 simulated switches, handwheel and motor driver. The layout is what the firmware draws, but the version
@@ -92,19 +107,20 @@ part runs its own FreeRTOS tasks. Display tasks run on core 0, and motion and in
 
 | Part | Details |
 | --- | --- |
-| Controller | ESP32 (the original ESP32, not S2, S3 or C3) with 4 MB flash. The build targets the generic "ESP32 Dev Module". The exact board is not named in the code. |
-| Display | 320x480 SPI panel with an ST7796 controller and an XPT2046 touch controller on the same bus |
-| Feed motor driver | TMC2209 with UART, address 0, configured for 2000 mA RMS and a 0.10 ohm sense resistor |
+| Controller | ESP32 (the original ESP32, not S2, S3 or C3) with 4 MB flash. A board with 38 pins. The build targets the generic "ESP32 Dev Module". |
+| Display | 4.0" 320x480 SPI panel with an ST7796 controller and an XPT2046 touch controller on the same bus |
+| Feed motor driver | TMC2209 module V1.3 with UART, address 0, configured for 2000 mA RMS and a 0.10 ohm sense resistor |
 | Feed motor | 200 step/rev stepper motor |
 | Input expander | PCF8575, I2C address `0x20` |
 | Handwheel | Quadrature encoder |
 | Limit switches | Two, active low |
-| Blade relay | One, active low |
-| Air and coolant | Two solenoid outputs, active high. They need a driver stage such as a MOSFET or relay **(guess)**. |
-| Light strip | One output, active high. It needs a driver stage **(guess)**. |
+| Emergency stop | Two contacts: one cuts the blade motor, one signals the controller |
+| Blade relay | One output, active low. It drives a board with two relays, one for each mains conductor. |
+| Air and coolant | Two 24 V solenoid valves, active high, each through a BC337 transistor |
+| Light strip | One output, active high, through a P-channel MOSFET that switches 24 V |
 
-Supply voltages, the wiring of the power side and the part numbers of the relay, solenoids, motor
-and encoder are not in the repository.
+A power supply delivers 24 V and 5 V. The [electrical build](docs/electrical/README.md#parts) has the full
+parts list.
 
 ## Pin wiring
 
@@ -125,8 +141,8 @@ and encoder are not in the repository.
 | 15 | TMC2209 DIR | Out | High moves toward the blade |
 | 0 | TMC2209 EN | Out | Active low |
 | 13 | TMC2209 DIAG | In | Internal pull-up, stall on rising edge |
-| 33 | Home limit switch | In | Active low |
-| 35 | Feed limit switch | In | Active low |
+| 33 | Home limit switch | In | Active low, 100 nF to ground |
+| 35 | Feed limit switch | In | Active low, 100 nF to ground |
 | 25 | Blade relay | Out | Active low |
 | 12 | Air solenoid | Out | Active high |
 | 14 | Coolant solenoid | Out | Active high |
@@ -138,13 +154,13 @@ and encoder are not in the repository.
 | 36 | Handwheel channel B | In | |
 
 The display's reset pin is not driven. Tie it high. How the display backlight is powered is not in
-the code.
+the code or the schematic.
 
 Notes that follow from the ESP32 itself:
 
 - GPIO 34, 35, 36 and 39 have no internal pull-ups, and the firmware does not enable one on
-  GPIO 33. Use external pull-ups for the limit switches, the expander interrupt and the encoder,
-  unless your modules already have them **(guess)**.
+  GPIO 33. The control board has external 10K pull-ups for the limit switches, the expander interrupt and
+  the encoder.
 - GPIO 0, 2, 5, 12 and 15 set the boot mode. Whatever you connect must not pull GPIO 0 low or
   GPIO 12 high at power-up. If the board fails to boot or flash, disconnect these pins first.
 - ESP32-WROVER modules use GPIO 16 and 17 for PSRAM. The build enables PSRAM, but the firmware also
@@ -170,16 +186,35 @@ its pins P0 to P15 here. Many boards label P8 to P15 as P10 to P17.
 | P9 to P14 | Unused | |
 | P15 | Emergency stop | Low means stopped |
 
-The switch types are inferred from how the firmware reacts to press and release **(guess)**. P15
-must be high for normal operation, so the emergency stop contact has to close to ground when the
-button is pressed.
+The momentary buttons are spring-return toggle switches on the panel. P15 must be high for normal operation, so
+the emergency stop contact has to close to ground when the button is pressed. A second contact cuts the
+blade motor directly.
+
+## Electrical build
+
+The [electrical build guide](docs/electrical/README.md) has the parts lists, the board layouts, what changed
+after they were drawn, and the checks before you switch it on for the first time.
+
+**Machine wiring.** Red wires carry mains voltage. The dashed fuse F1 is a
+[recommended addition](docs/electrical/README.md#mains-fuse).
+
+![Machine wiring diagram](docs/electrical/wiring-diagram.svg)
+
+**Control board**
+
+![Control board schematic](docs/electrical/control-board-schematic.svg)
 
 ## Mechanical build
 
-_To be added: the feed carriage, drive train, mounts and enclosure._
+A stepper motor turns a leadscrew under the table through a belt. The leadscrew moves two linked carriages
+on linear rails, and they carry the fence that pushes the stock into the blade. The
+[mechanical build guide](docs/mechanical/README.md) covers the models, the parts and the CNC programs.
 
-Until then, these are the mechanical values the firmware assumes. They set the feed rate shown on
-the screen. If yours differ, change them in `src/motion/motion.h`.
+| Fence on the table | Drive under the table |
+| --- | --- |
+| <img src="docs/images/slide-on-table.jpg" width="420" alt="Fence on the table"> | <img src="docs/images/slide-guide-right.jpg" width="300" alt="Leadscrew and handwheel under the table"> |
+
+These are the mechanical values the firmware assumes. They set the feed rate shown on the screen. If yours differ, change them in `src/motion/motion.h`.
 
 | Value | Firmware default | Setting |
 | --- | --- | --- |
@@ -196,6 +231,11 @@ file give these speeds:
 | Automatic feed | 1.18 IPM | 0.14 to 2.95 IPM |
 | Homing | 9.4 IPM | 0.3 to 17.7 IPM |
 | Manual feed | Follows the wheel | 0.14 to 5.9 IPM |
+
+## Assembly
+
+The [assembly guide](docs/assembly/README.md) goes from the bare table to the first test cut. Do the
+[first start](#first-start) before you connect the blade motor.
 
 ## Build
 
@@ -463,6 +503,10 @@ driver is using, during a feed and once in each homing run.
 | `src/logging` | Serial log |
 | `assets` | Source images for the screens |
 | `docs/ui` | Screenshots for this README |
+| `docs/electrical` | Schematics, notes, control box model and [electrical guide](docs/electrical/README.md) |
+| `docs/mechanical` | Sketches, Fusion models, CNC programs and [mechanical guide](docs/mechanical/README.md) |
+| `docs/assembly` | Photos and [assembly guide](docs/assembly/README.md) |
+| `docs/images` | Banner and smaller pictures for the guides |
 | `test` | Tests that run on a PC, see [Tests](#tests) |
 
 To add a setting, add it to the field list in `src/config/config.h` with its default, minimum, maximum
