@@ -219,6 +219,31 @@ TEST_SUITE("cutting")
         CHECK(saw.position() > start);
     }
 
+    TEST_CASE("the feed does not start if the blade is stopped just before")
+    {
+        Saw saw;
+        saw.tap(Button::Feed);                  // takes a moment to start, and the button below is read by another task
+        REQUIRE(saw.run_until([&] { return saw.is_blade_on(); }, 1000));
+        saw.press(Button::Start);
+        saw.run_ms(3000);
+        CHECK_FALSE(saw.is_blade_on());
+        CHECK_FALSE(saw.is_motor_on());
+        CHECK(saw.position() == 10000);
+        CHECK(saw.shows(Button::Feed, Tab::Off));
+        CHECK(start_cut(saw));                  // still works afterwards
+    }
+
+    TEST_CASE("feed on the screen and on the panel at the same time starts one cut")
+    {
+        Saw saw;
+        saw.tap(Button::Feed);
+        saw.press(Button::Feed);
+        saw.run_ms(3000);
+        CHECK(saw.is_blade_on());
+        CHECK(saw.is_moving());
+        CHECK(saw.logged_lines("Starting feeding and cutting task").size() == 1);
+    }
+
     TEST_CASE("homing is refused during a cut")
     {
         Saw saw;

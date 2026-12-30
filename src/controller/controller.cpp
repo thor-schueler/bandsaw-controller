@@ -9,6 +9,18 @@
 #include <stdlib.h>
 #include <stdarg.h>
 
+/**
+ * @brief Notices if a command is still running. The buttons and the touch screen have a task each, so the second 
+ * command could otherwise start while the first one waits, and both would act on the same state. 
+ */
+struct CommandGuard
+{
+    explicit CommandGuard(std::atomic<bool>& is_running) : is_running(is_running), is_first(!is_running.exchange(true)) {}
+    ~CommandGuard() { if(is_first) is_running.store(false); }
+    std::atomic<bool>& is_running;
+    const bool is_first;
+};
+
 /** 
  * @brief Construct a new Controller object 
  */
@@ -146,6 +158,12 @@ void Controller::clear_alerts(uint8_t gpio, const char* command)
  */
 void Controller::view_alerts(uint8_t gpio, const char* command)
 {
+    CommandGuard guard(this->_is_command_running);
+    if(!guard.is_first)
+    {
+        Logger.Info(F("... Another command is still running. Ignoring..."));
+        return;
+    }
     const uint32_t ems_count = this->_motion->get_ems_count();
             // to notice an emergency stop while a question is open or the screen is being drawn.
     if(!this->_inputs->digitalReadEx(EXT_GPIO_EMS)) return;
@@ -207,6 +225,12 @@ void Controller::view_alerts(uint8_t gpio, const char* command)
  */
 void Controller::view_settings(uint8_t gpio, const char* command)
 {
+    CommandGuard guard(this->_is_command_running);
+    if(!guard.is_first)
+    {
+        Logger.Info(F("... Another command is still running. Ignoring..."));
+        return;
+    }
     const uint32_t ems_count = this->_motion->get_ems_count();
             // to notice an emergency stop while a question is open or the screen is being drawn.
     if(!this->_inputs->digitalReadEx(EXT_GPIO_EMS)) return;
@@ -309,6 +333,12 @@ void Controller::manage_lights(uint8_t gpio, const char* command)
  */         
 void Controller::toggle_saw_blade(uint8_t gpio, const char* command)
 {
+    CommandGuard guard(this->_is_command_running);
+    if(!guard.is_first && this->_motion->get_blade_status() == BLADE_STATE::STOPPED)          // it can always be stopped
+    {
+        Logger.Info(F("... Another command is still running. Ignoring..."));
+        return;
+    }
     const uint32_t ems_count = this->_motion->get_ems_count();
             // to notice an emergency stop while this is waiting, even if it has been released again.
     if(!this->_inputs->digitalReadEx(EXT_GPIO_EMS)) return;
@@ -402,6 +432,12 @@ void Controller::toggle_saw_blade(uint8_t gpio, const char* command)
  */         
 void Controller::toggle_feed(uint8_t gpio, const char* command)
 {
+    CommandGuard guard(this->_is_command_running);
+    if(!guard.is_first)
+    {
+        Logger.Info(F("... Another command is still running. Ignoring..."));
+        return;
+    }
     const uint32_t ems_count = this->_motion->get_ems_count();
             // to notice an emergency stop while this is waiting, even if it has been released again.
     if(!this->_inputs->digitalReadEx(EXT_GPIO_EMS)) return;
@@ -459,6 +495,15 @@ void Controller::toggle_feed(uint8_t gpio, const char* command)
         }
 
         if(this->_motion->get_ems_count() != ems_count) return;
+        if(this->_motion->get_blade_status() != BLADE_STATE::RUNNING)
+        {
+            // it has been stopped while this was waiting. Never feed into a blade that does not run.
+            this->_display->set_button_tab(EXT_GPIO_START_PIN, TOUCH_TAB_STATE::OFF);
+            this->_display->set_button_tab(gpio, TOUCH_TAB_STATE::OFF);
+            this->_display->show_toast(F("The blade was stopped. Cannot proceed feeding."));
+            this->_display->start_feed_animation([this](){ return this->_motion->feed_rate_ipm(); });
+            return;
+        }
         this->_display->feeds_and_speeds_overlay(true, this->_motion->feed_rate_ipm(), true, [this](){ return this->_motion->feed_rate_ipm(); });
         this->_display->start_cutting_chart([this](){ return _motion->get_cutting_metric(); });
         this->_motion->feed([this, gpio](run_result_t result){ 
@@ -653,6 +698,12 @@ void Controller::show_emergency()
  */
 void Controller::home(uint8_t gpio, const char* command)
 {
+    CommandGuard guard(this->_is_command_running);
+    if(!guard.is_first)
+    {
+        Logger.Info(F("... Another command is still running. Ignoring..."));
+        return;
+    }
     const uint32_t ems_count = this->_motion->get_ems_count();
             // to notice an emergency stop while this is waiting, even if it has been released again.
     if(!this->_inputs->digitalReadEx(EXT_GPIO_EMS)) return;
