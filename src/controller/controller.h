@@ -5,6 +5,7 @@
 #define _CONTROLLER_H_
 
 #include "Arduino.h"
+#include <atomic>
 #include "src/display/display.h"
 #include "src/logging/SerialLogger.h"
 #include "src/inputs/inputs.h"
@@ -164,6 +165,7 @@ class Controller
         Motion* _motion = nullptr;
         String _touch_command;
         bool _is_emergency_shown = false;
+        std::atomic<bool> _is_command_running {false};
 
 };
 
