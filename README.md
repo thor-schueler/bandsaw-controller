@@ -9,7 +9,7 @@ switches the blade, feeds the stock, homes the carriage, controls air blast and 
 
 | In the shop | What we are building |
 | --- | --- |
-| <img src="docs/images/bandsaw-assembled.jpg" width="400" alt="The finished bandsaw on the bench"> | <img src="docs/images/bandsaw-cutout.png" width="400" alt="The bandsaw with its control box, feed carriage, nozzles and work light"> |
+| <img src="docs/images/bandsaw-assembled.jpg" width="400" alt="The finished bandsaw on the bench"> | <img src="docs/assembly/concept.jpg" width="300" alt="The bandsaw with its control box, feed carriage, nozzles and work light"> |
 
 | Build guide | What is in it |
 | --- | --- |
