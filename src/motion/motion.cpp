@@ -868,7 +868,7 @@ void Motion::cutting_runner(void * args)
     uint8_t sg = 0;    
     uint8_t sg_smooth = 0;
     uint8_t sg_a[N] = {0,0,0,0,0};
-    uint8_t period = UINT8_MAX;
+    uint32_t period = UINT8_MAX;
     bool startup_complete = false;    
     bool has_moved = false;
     uint32_t samples = 0;
@@ -956,7 +956,7 @@ void Motion::cutting_runner(void * args)
         sg_sum += sg;
         sg_smooth = sg_sum / N;
         sg_d = abs((int16_t)sg_smooth - static_cast<int16_t>(((_this->_cutting_metric >> 16) & 0xFF)));
-        sg_d = std::min<uint16_t>(UINT8_MAX, sg_d * 1000 / std::min<uint8_t>(UINT8_MAX, period)); 
+        sg_d = std::min<uint16_t>(UINT8_MAX, sg_d * 1000 / std::clamp<uint32_t>(period, 1, UINT8_MAX)); 
 
         uint32_t r = 0;
         r |= s > 255.0f ? 255: static_cast<uint8_t>(s);

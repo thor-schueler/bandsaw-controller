@@ -670,6 +670,7 @@ void Display::feed_animation_runner(void* args)
     if(_sprite != nullptr) { _sprite->deleteSprite(); delete _sprite; }
     _this->reset_feed_data(); 
     _this->_feed_animation_stop_requested.store(false, std::memory_order_release);
+    delete _args;
     _this->_feed_animation = NULL;
     vTaskDelete(NULL);
 }
@@ -731,6 +732,7 @@ void Display::cutting_chart_runner(void* args)
     Logger.Info(F("... Cutting chart task complete."));
     if(_sprite != nullptr) { _sprite->deleteSprite(); delete _sprite; }
     _this->_cutting_chart_stop_requested.store(false, std::memory_order_release);
+    delete _args;
     _this->_cutting_chart = NULL;
     heap_caps_check_integrity_all(true);
     vTaskDelete(NULL);

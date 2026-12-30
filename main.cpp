@@ -2,9 +2,7 @@
 // SPDX-License-Identifier: MIT
 
 /*
- * This is the firmware for a handwheel compatible with Candle 2.0. To use this, you need to run Candle 2.0 on 
- * your desktop, connect the ESP32 to your dektop via USB and configure Candle 2.0 to use the appropriate 
- * handwheel port to communicate with the ESP. 
+ * This is the firmware for a bandsaw controller for a modified Ryobi or similar bandsaw.
  *   
  */
 

@@ -78,6 +78,8 @@ size_t SerialLogger::Info_f(String format, ...)
       // error condition, most likely in the format string. 
       va_end(arg);
       va_end(copy);
+      Serial.println();
+      xSemaphoreGive(this->logger_mutex);
       return 0;
     };
 
@@ -87,6 +89,8 @@ size_t SerialLogger::Info_f(String format, ...)
       // memory allocation error. 
       va_end(arg);
       va_end(copy);
+      Serial.println();
+      xSemaphoreGive(this->logger_mutex);
       return 0;
     } 
     len = vsnprintf(buf, len+1, format.c_str(), copy);
@@ -146,6 +150,8 @@ size_t SerialLogger::Error_f(String format, ...)
       // error condition, most likely in the format string. 
       va_end(arg);
       va_end(copy);
+      Serial.println();
+      xSemaphoreGive(this->logger_mutex);
       return 0;
     };
     // allocate memory for the operation
@@ -154,6 +160,8 @@ size_t SerialLogger::Error_f(String format, ...)
       // memory allocation error. 
       va_end(arg);
       va_end(copy);
+      Serial.println();
+      xSemaphoreGive(this->logger_mutex);
       return 0;
     } 
     len = vsnprintf(buf, len+1, format.c_str(), copy);

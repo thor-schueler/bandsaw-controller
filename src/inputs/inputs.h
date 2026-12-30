@@ -8,10 +8,6 @@
 #include <atomic>
 #include "PCF8575.h"
 
-#define EXPANDER_IRQ_PIN 34
-#define EXPANDER_I2C_SDA_PIN 27
-#define EXPANDER_I2C_SCL_PIN 26
-
 #define PCF8575_ADDRESS 0x20
 #define PCF8575_SDA_PIN 26
 #define PCF8575_SCL_PIN 27

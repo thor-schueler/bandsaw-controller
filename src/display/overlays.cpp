@@ -168,9 +168,9 @@ uint16_t Display::write_unumber_into_sprite(LGFX_Sprite &sprite, uint16_t number
     char __buf[16];
     uint16_t __x = x;
     snprintf(__buf, sizeof(__buf), "%u", number);
+    if(pad_to > strlen(__buf)) __x += (pad_to - strlen(__buf)) * (cw - (cw == SD_WIDTH ? 2 : 2));
     for(char* __p = __buf; *__p; ++__p)
     {
-        if(pad_to > strlen(__buf)) __x += (pad_to - strlen(__buf)) * (cw - (cw == SD_WIDTH ? 2 : 2));
         lgfx::rgb565_t* __img = nullptr;
         switch(*__p)
         {
@@ -252,7 +252,7 @@ uint16_t Display::draw_blade_running_status(LGFX_Sprite &sprite, uint16_t x, uin
     static uint16_t s[GLYPH_W * STATUS_GLYPH_H];
 
     // evaluate whether the blade is running
-    if((this->_status & 0x0100) != 0x0100) 
+    if((this->_status & 0x01) != 0x01) 
     {   
         first = true;                                                           // blade running flag is not set, so reset the 
         return x;                                                               // index indicator and return original x
@@ -294,7 +294,7 @@ uint16_t Display::draw_screw_running_status(LGFX_Sprite &sprite, uint16_t x, uin
     static uint16_t s[GLYPH_W * STATUS_GLYPH_H];
 
     // evaluate whether the blade is running
-    if((this->_status & 0x0200) != 0x0200) 
+    if((this->_status & 0x02) != 0x02) 
     {   
         first = true;                                                           // lead screw running flag is not set, so reset the 
         return x;                                                               // index indicator and return original x
@@ -336,7 +336,7 @@ uint16_t Display::draw_screw_running_status(LGFX_Sprite &sprite, uint16_t x, uin
     static uint16_t s[GLYPH_W * STATUS_GLYPH_H];
 
     // evaluate whether the blade is running
-    if((this->_status & 0x0400) != 0x0400) 
+    if((this->_status & 0x04) != 0x04) 
     {   
         first = true;                                                           // lead screw running flag is not set, so reset the 
         return x;                                                               // index indicator and return original x
@@ -376,7 +376,7 @@ uint16_t Display::draw_air_running_status(LGFX_Sprite &sprite, uint16_t x, uint1
     static uint16_t s[GLYPH_W * STATUS_GLYPH_H];
 
     // evaluate whether the blade is running
-    if((this->_status & 0x0800) != 0x0800) 
+    if((this->_status & 0x08) != 0x08) 
     {   
         first = true;                                                           // lead screw running flag is not set, so reset the 
         return x;                                                               // index indicator and return original x
@@ -413,21 +413,21 @@ uint16_t Display::draw_stallguard_status(LGFX_Sprite &sprite, uint16_t x, uint16
 {
     const static uint8_t GLYPH_L_W = 70;
     const static uint8_t GLYPH_W = 83;
-    uint16_t _s = this->_status & 0x3000;
+    const uint8_t _s = this->_status & 0x30;
 
     // evaluate whether the blade is running
-    if(_s!= 0x1000 && _s != 0x2000 && _s != 0x3000) 
+    if(_s != 0x10 && _s != 0x20 && _s != 0x30) 
     {   
         return x;                                                               // stall guard not active
     }
 
-    uint8_t sg = uint8_t(_status & 0x00FFu);
+    uint8_t sg = this->_status_value.load();
     sprite.pushImage(x, y, GLYPH_L_W, STATUS_GLYPH_H, (lgfx::rgb565_t*)stall_margin);
     x = this->write_unumber_into_sprite(sprite, sg, x + GLYPH_L_W, y, SD_WIDTH, SD_HEIGHT, 3);
     x += STATUS_GLYPH_SPACE;
-    if(_s == 0x1000) sprite.pushImage(x, y, GLYPH_W, STATUS_GLYPH_H, (lgfx::rgb565_t*)margin_safe);
-    if(_s == 0x2000) sprite.pushImage(x, y, GLYPH_W, STATUS_GLYPH_H, (lgfx::rgb565_t*)margin_stall_risk);
-    if(_s == 0x3000) sprite.pushImage(x, y, GLYPH_W, STATUS_GLYPH_H, (lgfx::rgb565_t*)margin_stall);
+    if(_s == 0x10) sprite.pushImage(x, y, GLYPH_W, STATUS_GLYPH_H, (lgfx::rgb565_t*)margin_safe);
+    if(_s == 0x20) sprite.pushImage(x, y, GLYPH_W, STATUS_GLYPH_H, (lgfx::rgb565_t*)margin_stall_risk);
+    if(_s == 0x30) sprite.pushImage(x, y, GLYPH_W, STATUS_GLYPH_H, (lgfx::rgb565_t*)margin_stall);
     return x + GLYPH_W + STATUS_GLYPH_SPACE;
 }
 
@@ -446,7 +446,6 @@ void Display::status_bar_runner(void *args)
     sb.createSprite(STATUS_W, STATUS_GLYPH_H);
     sb.fillSprite(TFT_BLACK);
 
-    bool has_static_image = false;
     for(;;)
     {
         vTaskDelay(pdMS_TO_TICKS(50));        
@@ -454,16 +453,14 @@ void Display::status_bar_runner(void *args)
         {
             if(_this->_paused.load(std::memory_order_acquire)) continue;            // do not draw taskbar when paused
             if(_this->_has_toasts) continue;                                        // don't draw if a toast is showing
-            if(has_static_image && _this->_status & 0xff00 == 0x0000) continue;     // don't draw if static image and no action
 
             sb.fillSprite(TFT_BLACK);
-            if((_this->_status & 0xff00) == 0x0000)
+            if(_this->_status == 0)
             {
                 // no perations are running, use the status bar to display a simple message
                 sb.setTextColor(BORG_GREEN, TFT_BLACK);
                 sb.setFont(&fonts::Font2);
                 sb.drawString(F("Move the carriage using the wheel"), 0, 0);
-                has_static_image = true;
             }
             else
             {

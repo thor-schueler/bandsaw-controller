@@ -160,4 +160,19 @@ TEST_SUITE("status bar")
         saw.run_ms(200);
         CHECK(saw.shows("Move the carriage using the wheel"));
     }
+
+    TEST_CASE("the digits of the stall margin are next to each other")
+    {
+        Saw saw;
+        driver.load = 53;
+        saw.press(Button::Feed);
+        saw.run_ms(4000);
+        const auto find = [&](const uint16_t* image)
+        {
+            for(int x = 88; x < 88 + STATUS_W - SD_WIDTH; x++) if(saw.shows(image, x, 281, SD_WIDTH, SD_HEIGHT)) return x;
+            return -1;
+        };
+        REQUIRE(find(SD5) > 0);
+        CHECK(find(SD3) - find(SD5) == SD_WIDTH - 2);
+    }
 }
