@@ -8,11 +8,13 @@ table and the drive. It belongs to the [main guide](../../README.md), next to th
 
 - [Where this comes from](#where-this-comes-from)
 - [How it works](#how-it-works)
+- [Blade speed](#blade-speed)
 - [Subassemblies](#subassemblies)
 - [Machined parts](#machined-parts)
 - [Bought parts](#bought-parts)
 - [Machining](#machining)
 - [Values the firmware depends on](#values-the-firmware-depends-on)
+- [Changes from the first design](#changes-from-the-first-design)
 - [Open points](#open-points)
 - [Files](#files)
 
@@ -27,7 +29,8 @@ marked **(open)**.
 
 ![Model of the complete material feed](../images/cad-material-feed.png)
 
-The saw is a Ryobi benchtop bandsaw with a new, larger table. A fence lies across the table and pushes the
+The saw is a Ryobi 9" benchtop bandsaw, probably a BS904, with a new, larger table and a
+[slower blade](#blade-speed). A fence lies across the table and pushes the
 stock into the blade. It has a left and a right half, with a gap for the blade.
 
 ```mermaid
@@ -47,12 +50,22 @@ flowchart LR
 - Slide links at the outer edges of the table connect each carriage to its fence half on top.
 - The fence halves roll on small ball bearings, so they do not drag on the table.
 - A bracket on top, the slide busbar, joins the two halves and curves around the blade.
+- The carriage travels 4" (about 100 mm).
 - The leadscrew drives the right carriage only. The links have to be stiff enough to keep the left side in
   step.
 
 | From the left | From the right, with the leadscrew |
 | --- | --- |
 | <img src="../images/slide-guide-left.jpg" width="440" alt="Left side of the slide"> | <img src="../images/slide-guide-right.jpg" width="300" alt="Right side with leadscrew and handwheel"> |
+
+## Blade speed
+
+These bandsaws are made for wood, and their blade runs far too fast for metal. This saw has a conversion kit
+that slows the blade to a quarter: a [4:1 speed reduction kit](https://www.ebay.com/itm/156090796124) with a
+7" pulley, a timing belt and mounting bolts. The seller lists it for the Ryobi BS904G and similar 9" saws
+with a 62" blade.
+
+Fit it before you cut metal. The firmware cannot change the blade speed, it only switches the motor on and off.
 
 ## Subassemblies
 
@@ -73,7 +86,7 @@ and limit switches together. Start with it.
 
 ## Machined parts
 
-The metal parts are aluminum **(guess, from the photos and sketches)**. The thickness is the depth of the
+All metal parts are 6061 aluminum. The thickness is the depth of the
 outline cut, without the extra depth for breaking through.
 
 ### Table
@@ -131,13 +144,14 @@ Quantities are from the models and photos, so check them before you order.
 | Qty | Part | Used for |
 | --- | --- | --- |
 | 2 | Linear rail with one bearing carriage (6725K601) | Table to carriages |
-| 1 | Leadscrew (7549K71) **(open)** | Feed |
-| 1 | Precision flange nut (7549K16) | Carriage block |
+| 1 | Leadscrew, 8 mm, 4 mm lead (TR8x4) | Feed. The model has 7549K71. |
+| 1 | Precision flange nut (7549K16 in the model) | Carriage block. It must match the leadscrew. |
 | 2 | Ball bearing (5972K222) | Leadscrew blocks |
 | 1 | GT timing pulley, large (3764N119), 80 teeth | Leadscrew |
 | 1 | GT timing pulley, small (3684N14), 20 teeth | Motor |
-| 1 | GT timing belt | Length not recorded |
-| 1 | Stepper motor, NEMA 17 **(open)** | Feed |
+| 1 | GT timing belt | Length not recorded. Measure it around both pulleys, with the motor in the middle of its slots. |
+| 1 | Stepper motor, NEMA 17, 2 A, 200 steps, no gearbox | Feed |
+| 1 | Speed reduction kit, 4:1 | [Blade speed](#blade-speed) |
 | 1 | ST-M8 motor bracket | Motor mount |
 | 1 | Handwheel with a scale | Replaced the crank handle (6544N11) of the model |
 | 12 | Small ball bearing (7804K119) | Fence rollers, six in each half |
@@ -162,8 +176,8 @@ Screws in the models:
 
 ## Machining
 
-The programs in [`manufacturing`](manufacturing) are written for hobby CNC routers. The models refer to an
-Anolex Evo 3030 Pro and an i2R W42. All programs are in millimeters.
+All parts were milled on an Anolex 3030 Evo Pro, a hobby CNC router. The programs are in
+[`manufacturing`](manufacturing). All programs are in millimeters.
 
 - **Two-part files:** a name such as `Drill Pilot_1_T1.nc` holds the motion for tool 1. The file without
   `_1_T1` is a short main program. If its header says `THIS FILE DOES NOT CONTAIN NC CODE`, it only tells
@@ -208,15 +222,17 @@ wrong. The motor current must suit your motor.
 To check the lead, turn the leadscrew ten full turns and measure how far the fence moves. It should be
 40 mm.
 
+## Changes from the first design
+
+The sketches and the Fusion models still show parts of the first design:
+
+- **Feed motor:** the model has a 17HS13-0316S with a 50:1 planetary gearbox. It was too slow, so a standard
+  2 A NEMA 17 without a gearbox replaced it.
+- **Leadscrew:** the sketches say TR6. An 8 mm screw replaced it, because it is more rigid.
+
 ## Open points
 
-- **Feed motor:** the model has a 17HS13-0316S with an MG17-G50 gearbox, a 50:1 planetary. An early photo
-  shows a gearbox, but later photos and the firmware do not. The motor that is fitted now is not recorded.
-- **Leadscrew:** the sketches say TR6, the comments in the firmware say TR8x4, and the model
-  uses McMaster-Carr 7549K71. Only the 4 mm lead matters to the firmware.
-- **Belt length** and the exact **bandsaw model** are not recorded.
-- **Travel length** of the carriage is not recorded.
-- **Materials** of the plates are not recorded.
+- **Belt length:** not recorded. The motor mount has some adjustment.
 
 ## Files
 

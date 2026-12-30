@@ -153,8 +153,8 @@ parts list.
 | 39 | Handwheel channel A | In | Swap A and B if the direction is reversed |
 | 36 | Handwheel channel B | In | |
 
-The display's reset pin is not driven. Tie it high. How the display backlight is powered is not in
-the code or the schematic.
+The display's reset pin is not driven. Tie it high. The backlight runs from 5 V and the logic from 3.3 V. That
+takes a [small change to the display board](docs/electrical/README.md#display-supply).
 
 Notes that follow from the ESP32 itself:
 
@@ -209,6 +209,9 @@ after they were drawn, and the checks before you switch it on for the first time
 A stepper motor turns a leadscrew under the table through a belt. The leadscrew moves two linked carriages
 on linear rails, and they carry the fence that pushes the stock into the blade. The
 [mechanical build guide](docs/mechanical/README.md) covers the models, the parts and the CNC programs.
+
+> **Blade speed:** benchtop bandsaws like this one are made for wood and run far too fast for metal. This saw
+> has a [4:1 speed reduction kit](docs/mechanical/README.md#blade-speed).
 
 | Fence on the table | Drive under the table |
 | --- | --- |

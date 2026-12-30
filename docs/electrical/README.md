@@ -49,8 +49,9 @@ A 24 V and 5 V supply feeds two hand-wired boards:
 | Rail | Source | Feeds |
 | --- | --- | --- |
 | +24 V | Power supply | Feed motor, air and coolant valves, light strip, 5 V regulator of the work light |
-| +5 V | Power supply | ESP32, relay board, display **(open)** |
-| +3.3 V | ESP32 board | TMC2209 logic, all pull-ups, handwheel encoder **(open)** |
+| +5 V | Power supply | ESP32, relay board, PCF8575 breakout, display |
+| +3.3 V, main board | ESP32 board | TMC2209 logic, handwheel encoder, pull-ups of the encoder and the limit switches |
+| +3.3 V, board two | Regulator on the PCF8575 breakout **(open)** | Pull-ups of the operator inputs and INT, J8 |
 | +5 V, work light | Separate regulator on the 24 V rail | Work light only |
 
 ## Machine wiring
@@ -66,6 +67,8 @@ A 24 V and 5 V supply feeds two hand-wired boards:
 - **Emergency stop:** two separate contacts. The normally closed one is in series with the blade motor, so
   it cuts the motor without the firmware. The normally open one pulls P15 low, which tells the firmware to
   stop the feed and release the relay.
+- **Snubber:** 100 Ω in series with a 0.1 µF X2 capacitor between the two switched wires, on the motor side of
+  the relay. It is optional, see [Display corruption](#display-corruption-when-the-blade-switches).
 - **Work light:** a double-pole switch. One pole powers the cold or warm light. The other tells the
   controller which one is on.
 - **Limit switches:** each switch connects its input to ground when the carriage reaches it.
@@ -80,9 +83,9 @@ Fit one **5 A, 250 V time-delay (slow-blow) fuse** in a touch-safe panel holder.
 
 - **Where:** in L only, between the mains lead and the master switch, before the wires branch. It then protects
   both the power supply and the blade motor circuit. Never fuse N or earth.
-- **Why 5 A:** Ryobi's 9" bandsaw BS904G is rated 2.5 A at 120 V. The rest is for the power supply and the
-  starting current of the motor. The model of this saw and the draw of the power supply are not recorded, so
-  check both nameplates first **(open)**. A motor for 230 V needs a smaller fuse.
+- **Why 5 A:** Ryobi rates the 9" bandsaw at 2.5 A and 120 V (BS904G). The rest is for the power supply, an
+  estimated 1.7 A at its full output, and for the starting current of the motor. Check the nameplate of your
+  saw first. A motor for 230 V needs a smaller fuse.
 - **Limits:** the wires, the master switch, the relay contacts, the emergency stop and the motor connector must
   all be rated for at least the fuse's current.
 - **If it blows when the blade starts:** check that it is a time-delay type and that the blade turns freely.
@@ -105,16 +108,28 @@ The [pin tables](../../README.md#pin-wiring) in the main guide list every ESP32 
 | Valves | A BC337 switches each valve to ground, with a diode across the coil. |
 | Light strip | An NPN transistor pulls down the gate of an IRFL9014 P-channel MOSFET, which switches 24 V. With 33K and 47K, the gate sees about 14 V, inside its 20 V limit. |
 | Limit switches | 10K pull-up and 100 nF to ground, a filter of about 1 ms. |
-| Encoder | 10K pull-ups on A and B, because GPIO 36 and 39 have none inside. |
+| Encoder | 10K pull-ups on A and B, because GPIO 36 and 39 have none inside. The encoder works from 3.3 V or 5 V, and this build uses 3.3 V. With 5 V, its outputs must not drive the inputs above 3.3 V. |
+| PCF8575 supply | The breakout gets +5 V, and its own regulator makes the 3.3 V for the pull-ups on board two. This was read from the board layout, where no 3.3 V wire comes from the main board. |
 
-With 3K, a BC337 gets a base current of about 0.9 mA. That suits a small pilot valve. Check the coil
-current before you use a larger valve.
+With 3K, a BC337 gets a base current of about 0.9 mA. SMC lists 2 W for the standard VQD1151, which is
+about 83 mA at 24 V, so the transistor needs a gain of about 95. The BC337 guarantees only 100. It works, but
+with little margin, and a transistor at the low end may get warm. For a new build, 1K in place of 3K gives about
+2.6 mA and enough margin.
+
+### Display supply
+
+The display runs from 5 V, so that its backlight does not load the 3.3 V rail. Its board has a 3.3 V
+regulator. The display board needs a small change, so that the logic runs on 3.3 V:
+
+1. Cut the trace that carries 5 V to the display itself.
+2. Run a jumper from the output of the 3.3 V regulator to the display side of the cut.
+3. Before you connect the ESP32, power the board and check that the logic supply measures 3.3 V.
 
 ## Connectors
 
 | Connector | Pins, in schematic order | Goes to |
 | --- | --- | --- |
-| J1 | SDI/T_DIN, T_IRQ, DC, SDO/T_DO, CLK/T_CLK, CS, T_CS, GND, +5 V **(open)** | Display |
+| J1 | SDI/T_DIN, T_IRQ, DC, SDO/T_DO, CLK/T_CLK, CS, T_CS, GND, +5 V | Display |
 | J2 | A−, A+, B+, B− | Feed motor |
 | J3 | +5 V, GND, +24 V | Power supply |
 | J4 | V+, A, B, GND | Handwheel encoder |
@@ -136,22 +151,24 @@ There is no J9 in the sketches. The connector for the light strip has no number.
 | --- | --- | --- |
 | 1 | ESP32 board, 38 pins | Without PSRAM on GPIO 16 and 17, see the [main guide](../../README.md#esp32) |
 | 1 | TMC2209 module V1.3 | UART version |
-| 1 | PCF8575 breakout board | Address `0x20` |
+| 1 | PCF8575 breakout board | Address `0x20`, with its own 3.3 V regulator **(open)** |
 | 1 | Relay board, 5 V, two relays | Active low, contacts rated for the blade motor |
 | 2 | BC337 | Valve drivers |
-| 2 | 1N4140 **(open)** | Across the valve coils |
+| 2 | 1N4148 | Across the valve coils. The original sketches say 1N4140. |
 | 1 | NPN signal transistor | Light strip |
 | 1 | IRFL9014 | Light strip |
-| 1 | Schottky diode **(open)** | Motor supply |
+| 1 | Schottky diode | Motor supply. Any generic type, rated for at least 40 V and 3 A. |
 | 1 | 27 V Zener diode | Motor supply |
-| 1 | 1000 µF **(open)**, 35 V | 24 V rail. The original sketch says 25 V, which leaves too little margin. A 35 V part can be larger, so check that it fits. |
+| 1 | 1000 µF, 35 V | 24 V rail. The original sketch says 25 V, which leaves too little margin. A 35 V part can be larger, so check that it fits. |
 | 2 | 1 µF | TMC2209 motor and logic supply |
 | 2 | 100 nF | Limit switches |
 | 15 | 10K | 10 inputs in use, INT, 2 encoder, 2 limit switches. The layout of board two has 16 input pull-ups, one for every expander pin. |
-| 2 | 3K | Valve drivers |
+| 2 | 3K | Valve drivers. 1K gives more margin. |
 | 1 each | 1K, 4.7K, 33K, 47K | UART, light strip |
 | 1 | 5 V regulator, 24 V input | Work light |
-| 2 | Perforated boards | About the size in the layouts |
+| 1 | 0.1 µF, class X2, rated for mains | Snubber, optional |
+| 1 | 100 Ω, pulse-proof, rated for mains | Snubber, optional |
+| 2 | Perforated boards, double-sided, plated through | 40 × 60 mm **(open)**, see [Open points](#open-points) |
 
 ### Control box
 
@@ -170,8 +187,8 @@ part numbers.
 | 3 | Miniature toggle, on-off-on, double pole | Light, Air, Coolant |
 | 1 | Handwheel encoder | 100 clicks per turn **(guess)**, with A and B outputs |
 | 1 | Turn-lock connector (7162K8) | Blade motor |
-| 1 | 24 V and 5 V power supply | Model not recorded |
-| 2 | Solenoid valves, 24 V, SMC | On a printed DIN rail mount |
+| 1 | Power supply module, 24 V 4 A and 5 V 1 A | [D-FLIFE](https://www.amazon.com/dp/B0C1FM6HBM), 120 W, 90 to 256 V input, sold in pairs |
+| 2 | Solenoid valves, SMC VQD1151, 24 V | On a two-valve manifold, with a printed DIN rail mount |
 | 1 | DIN rail (8961K86) | Carries the boards, supply and valves |
 
 ## Building the boards
@@ -242,8 +259,8 @@ It would be better to put the diode before the 1000 µF capacitor, but the board
 ### Display corruption when the blade switches
 
 Switching the blade motor causes a pulse that corrupts whatever is being drawn at that moment. Copper foil
-over the display and its cable helped a little. So did a snubber of 0.1 µF and 100 Ω across the relay
-contacts.
+over the display and its cable, connected to earth, helped a little. So did a snubber of 0.1 µF and 100 Ω
+between the two switched wires.
 
 What works is timing: the firmware leaves the display alone before and after it switches the relay. Keep
 that pause if you change the firmware.
@@ -261,19 +278,13 @@ that pause if you change the firmware.
 
 ## Open points
 
-- **Handwheel encoder supply:** the board schematic shows 3.3 V, the wiring sketch shows 5 V. The outputs of
-  a 5 V encoder must not drive GPIO 36 and 39 above 3.3 V.
-- **Bulk capacitor:** 1000 µF in the schematic and layout, 100 µF in the notes.
-- **Valve diodes:** the sketches say 1N4140. A 1N4148 is a common signal diode with a similar name.
-- **Schottky diode:** the type is not recorded.
-- **Added parts:** the notes describe the limit capacitors and the two diodes in the motor supply as changes
-  to make. The drawings show them as fitted.
-- **Air and coolant switches:** the wiring sketch has 24 V on their second poles, with nothing connected to
-  the outputs. The new drawing leaves that out.
-- **Display supply:** the schematic shows no supply pin on J1. The layout runs 5 V to it.
-- **PCF8575 supply:** not shown in the sketches.
-- **Mains fuse:** not fitted yet. The 5 A rating assumes a 2.5 A motor at 120 V, so check it against the
-  nameplates of the saw and the power supply.
+- **Mains fuse:** not fitted yet.
+- **Snubber:** drawn, but it is not recorded whether it stayed on the saw.
+- **Perforated boards:** noted as 40 × 60 mm, but the layouts have about 28 × 38 holes. That needs about
+  70 × 90 mm.
+- **3.3 V on board two:** read from the board layout, not measured.
+- **Coolant valve:** SMC specifies the VQD1000 series for clean, dry air and inert gas. Whether this valve
+  switches the coolant itself or the air that drives it is not recorded.
 
 ## Files
 

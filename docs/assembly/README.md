@@ -7,6 +7,8 @@ The [main guide](../../README.md) covers the firmware.
 > **Before you start:** unplug the saw and take the blade off. Fit the blade again only for the
 > [last checks](#7-check-everything).
 
+Fit the [speed reduction kit](../mechanical/README.md#blade-speed) to the saw first if you want to cut metal.
+
 The order was worked out from the models, the sketches and the photos. It was not written down during the
 original build, so treat it as a suggestion. Torques and tolerances are not recorded.
 
