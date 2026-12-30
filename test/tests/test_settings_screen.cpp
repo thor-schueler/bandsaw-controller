@@ -183,8 +183,7 @@ TEST_SUITE("settings screen")
         CHECK(stored_settings<timeout_settings_t>("timeouts").task_shutdown_timeout == 2000);
     }
 
-    // Known issue: the two messages cancel each other out.
-    TEST_CASE("saving right after restoring the defaults is confirmed" * doctest::should_fail())
+    TEST_CASE("saving right after restoring the defaults is confirmed")
     {
         Saw saw;
         saw.tap_settings();
@@ -194,8 +193,7 @@ TEST_SUITE("settings screen")
         CHECK(saw.shows("Settings have been saved"));
     }
 
-    // Known issue: the open section keeps showing the old value.
-    TEST_CASE("defaults are visible in the open section" * doctest::should_fail())
+    TEST_CASE("defaults are visible in the open section")
     {
         store_settings<timeout_settings_t>("timeouts", [](auto& s) { s.task_shutdown_timeout = 5000; });
         Saw saw;
@@ -348,8 +346,7 @@ TEST_SUITE("settings screen")
         CHECK_FALSE(saw.shows_dialog());
     }
 
-    // Known issue: the switches still draw their buttons, at a place that belongs to something else.
-    TEST_CASE("the switches do not draw over the settings" * doctest::should_fail())
+    TEST_CASE("the switches do not draw over the settings")
     {
         Saw saw;
         saw.tap_settings();
